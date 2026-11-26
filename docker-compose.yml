@@ -342,6 +342,38 @@ services:
       - hunt-net
 
   # ===========================================================================
+  #  6b. RASP 绕过 —— 真 Java Agent + ASM 字节码插桩，8 关覆盖主流绕过类型
+  #      一个容器里 8 个 JVM，各带不同 -Drasp.hooks/mode，端口 18901~18908
+  # ===========================================================================
+  rasp-bypass-web:
+    build: ./rasp-bypass
+    image: sec-lab/rasp-bypass:jdk8
+    container_name: rasp-bypass-web
+    <<: *default-restart
+    ports:
+      - "${LAB_BIND:-127.0.0.1}:18901:8081"
+      - "${LAB_BIND:-127.0.0.1}:18902:8082"
+      - "${LAB_BIND:-127.0.0.1}:18903:8083"
+      - "${LAB_BIND:-127.0.0.1}:18904:8084"
+      - "${LAB_BIND:-127.0.0.1}:18905:8085"
+      - "${LAB_BIND:-127.0.0.1}:18906:8086"
+      - "${LAB_BIND:-127.0.0.1}:18907:8087"
+      - "${LAB_BIND:-127.0.0.1}:18908:8088"
+      # 9998 是 L8 的 RASP 管理端口，只给容器内 SSRF 打，不映射出去
+    volumes:
+      - ./rasp-bypass/flags/l1.flag:/flag_l1:ro
+      - ./rasp-bypass/flags/l2.flag:/flag_l2:ro
+      - ./rasp-bypass/flags/l3.flag:/flag_l3:ro
+      - ./rasp-bypass/flags/l4.flag:/flag_l4:ro
+      - ./rasp-bypass/flags/l5.flag:/flag_l5:ro
+      - ./rasp-bypass/flags/l6.flag:/flag_l6:ro
+      - ./rasp-bypass/flags/l7.flag:/flag_l7:ro
+      - ./rasp-bypass/flags/l8.flag:/flag_l8:ro
+    logging: *default-logging
+    networks:
+      - rasp-net
+
+  # ===========================================================================
   #  7. ARP 欺骗 —— 三容器同 bridge，二层互通才能投毒
   #     profile=net，默认不启动（./lab.sh up all）
   # ===========================================================================
@@ -624,6 +656,8 @@ networks:
   gopher-net:
     driver: bridge
   jwt-net:
+    driver: bridge
+  rasp-net:
     driver: bridge
   hunt-net:
     driver: bridge

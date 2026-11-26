@@ -1,0 +1,72 @@
+name: tunnel-lab
+
+# 隧道靶场：三机双网
+# front-net：attacker <-> pivot（模拟边界机对外侧）
+# back-net ：pivot <-> internal（模拟内网侧）
+# attacker 只在 front-net，物理上到不了 internal —— 这正是要练的隔离。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+
+  attacker:
+    build: ./attacker
+    image: sec-lab/tunnel-attacker:1.2
+    container_name: tunnel-attacker
+    hostname: attacker
+    # NET_RAW：L5 用 raw socket 发 ICMP echo
+    # NET_ADMIN + tun：L7 iodine 客户端建 dns0 隧道接口
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    networks:
+      - front-net
+    logging: *default-logging
+
+  pivot:
+    build: ./pivot
+    image: sec-lab/tunnel-pivot:1.2
+    container_name: tunnel-pivot
+    hostname: pivot
+    # NET_RAW：L5 ICMP 服务端收 raw socket
+    # NET_ADMIN + /dev/net/tun：L7 iodined 建 dns0 隧道接口
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    networks:
+      - front-net
+      - back-net
+    logging: *default-logging
+
+  internal:
+    build: ./internal
+    image: sec-lab/tunnel-internal:1.2
+    container_name: tunnel-internal
+    hostname: internal
+    volumes:
+      - ./flags:/flags:ro
+    networks:
+      - back-net
+    logging: *default-logging
+
+# 显式网段：宿主上已有十几个靶场网络，Docker 默认地址池（172.17-172.31 +
+# 192.168.0.0/16）已耗尽。10.88.0.0/16 不在默认池里，从这里切两个 /24。
+networks:
+  front-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.88.1.0/24
+  back-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.88.2.0/24

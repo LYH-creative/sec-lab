@@ -1,0 +1,103 @@
+# =============================================================================
+#  Tomcat 注入靶场（独立编排）
+# =============================================================================
+#  起：  docker compose -f tomcat-injection/compose.yml up -d --build
+#  停：  docker compose -f tomcat-injection/compose.yml down
+#  铺：  ./tomcat-injection/setup.sh
+#
+#  端口全部只绑 127.0.0.1，和根 docker-compose.yml 完全独立
+#  （独立 project name、独立网络），不碰现有靶场。
+#
+#  五关：
+#    L1 SQLi         19200  /sqli
+#    L2 PUT 写 shell 19200  PUT /shell.jsp/
+#    L3 Ghostcat     19201  AJP 8009
+#    L4 Fastjson     19200  /fastjson  → attacker LDAP 1389
+#    L5 SpEL         19200  /spel
+# =============================================================================
+
+name: sec-lab-tomcat-injection
+
+services:
+
+  # ---------------------------------------------------------------------------
+  #  Web 应用：一个 Tomcat 8.5.19 承载 L1~L5 的 Web 入口
+  # ---------------------------------------------------------------------------
+  tomcat-app:
+    build:
+      context: .                  # 以 tomcat-injection/ 为 context
+      dockerfile: tomcat/Dockerfile
+    image: sec-lab/tomcat-injection:1.0
+    container_name: tomcat-injection-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19200:8080"    # HTTP，L1/L2/L4/L5
+      - "127.0.0.1:19201:8009"    # AJP，L3 Ghostcat 专用
+    volumes:
+      - ./flags/l1.flag:/flag_l1:ro
+      - ./flags/l2.flag:/flag_l2:ro
+      - ./flags/l4.flag:/flag_l4:ro
+      - ./flags/l5.flag:/flag_l5:ro
+    environment:
+      # L2 写入的 webshell 要能落盘；挂载卷不行，这里用容器可写层
+      - CATALINA_OPTS=-Dcom.sun.jndi.ldap.object.trustURLCodebase=true -Djava.net.preferIPv4Stack=true
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - tomcat-inj-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # ---------------------------------------------------------------------------
+  #  MySQL 8.0：L1 SQLi 的数据源，不映射宿主机
+  # ---------------------------------------------------------------------------
+  db:
+    image: mysql:8.0
+    container_name: tomcat-injection-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: injection
+      MYSQL_USER: lab
+      MYSQL_PASSWORD: lab123
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot123 --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - tomcat-inj-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # ---------------------------------------------------------------------------
+  #  Attacker：LDAP 1389（JNDI 回调）+ HTTP 8000（codebase / 事件收集）
+  # ---------------------------------------------------------------------------
+  attacker:
+    build:
+      context: ./attacker
+    image: sec-lab/tomcat-injection-attacker:1.0
+    container_name: tomcat-injection-attacker
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19202:8000"    # 查事件 / 下载 class
+    networks:
+      tomcat-inj-net:
+        aliases:
+          - attacker             # payload 里写死 ldap://attacker:1389/L4
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  tomcat-inj-net:
+    driver: bridge
+
+volumes:
+  db-data:

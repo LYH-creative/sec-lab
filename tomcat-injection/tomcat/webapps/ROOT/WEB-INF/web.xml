@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee
+                             http://xmlns.jcp.org/xml/ns/javaee/web-app_3_1.xsd"
+         version="3.1">
+
+  <!-- L3 Ghostcat 的练习目标：这个 WEB-INF/web.xml 正常情况下
+       无法通过 HTTP 读到（Tomcat 对 WEB-INF 返回 404），
+       但 AJP 协议属性可以绕过这层限制把它读出来。flag 放在 description 里。 -->
+  <description>SECLAB{GHOSTCAT_AJP_1938_READ}</description>
+
+  <servlet>
+    <servlet-name>index</servlet-name>
+    <servlet-class>IndexServlet</servlet-class>
+  </servlet>
+  <servlet>
+    <servlet-name>sqli</servlet-name>
+    <servlet-class>SqliServlet</servlet-class>
+  </servlet>
+  <servlet>
+    <servlet-name>fastjson</servlet-name>
+    <servlet-class>FastjsonServlet</servlet-class>
+  </servlet>
+  <servlet>
+    <servlet-name>spel</servlet-name>
+    <servlet-class>SpelServlet</servlet-class>
+  </servlet>
+
+  <servlet-mapping>
+    <servlet-name>index</servlet-name>
+    <url-pattern>/home</url-pattern>
+  </servlet-mapping>
+  <servlet-mapping>
+    <servlet-name>sqli</servlet-name>
+    <url-pattern>/sqli</url-pattern>
+  </servlet-mapping>
+  <servlet-mapping>
+    <servlet-name>fastjson</servlet-name>
+    <url-pattern>/fastjson</url-pattern>
+  </servlet-mapping>
+  <servlet-mapping>
+    <servlet-name>spel</servlet-name>
+    <url-pattern>/spel</url-pattern>
+  </servlet-mapping>
+
+  <!-- L2 PUT 写 shell 需要一个可写的静态资源目录。
+       这里放一个空的 upload 目录占位，真正的写入是靠改 conf/web.xml
+       的 DefaultServlet readonly=false 实现的。 -->
+</web-app>

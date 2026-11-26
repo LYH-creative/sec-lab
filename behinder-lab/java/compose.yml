@@ -1,0 +1,18 @@
+services:
+  behinder-tomcat:
+    image: tomcat:9-jdk8
+    container_name: behinder-tomcat
+    ports:
+      - "127.0.0.1:8922:8080"
+    networks:
+      behnet2:
+        ipv4_address: 10.99.1.10
+    volumes:
+      - ./webapps/ROOT:/usr/local/tomcat/webapps/ROOT
+
+networks:
+  behnet2:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.99.1.0/24

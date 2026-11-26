@@ -1,0 +1,43 @@
+# =============================================================================
+#  FreeMarker 模板注入练习靶场
+# =============================================================================
+#
+#  起：  ./freemarker-ssti/up.sh
+#  停：  docker compose -f freemarker-ssti/compose.yml down
+#
+#  与根目录 docker-compose.yml 及其他靶场完全独立（独立 project name、
+#  独立网络）。端口只绑 127.0.0.1。
+#
+#  19380 vuln      L1 探测 / L2 ?new Execute RCE / L4 写 shell
+#  19381 filtered  L3 绕过天真黑名单
+#  19382 patched   L5 修复对照
+# =============================================================================
+
+name: sec-lab-freemarker-ssti
+
+services:
+
+  fm-ssti-app:
+    build: ./app
+    container_name: freemarker-ssti-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19380:8080"
+      - "127.0.0.1:19381:8081"
+      - "127.0.0.1:19382:8082"
+    volumes:
+      - ./flags/l1.flag:/flag_l1:ro
+      - ./flags/l2.flag:/flag_l2:ro
+      - ./flags/l3.flag:/flag_l3:ro
+      - ./flags/l4.flag:/flag_l4:ro
+      # 挂出 webroot，方便看 L4 用 Execute 写出的落地 shell
+      - ./app/webroot:/app/webroot
+    networks:
+      - fm-ssti-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  fm-ssti-net:
+    driver: bridge

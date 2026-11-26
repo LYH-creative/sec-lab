@@ -1,0 +1,55 @@
+
+L1  等价 API：Runtime.exec → ProcessBuilder.start
+----------------------------------------------
+  [1] 直连 api=runtime         → 被 RASP 拦截 ✓
+  [2] 绕过 api=processbuilder  → FLAG{rasp_l1_hook_bypassed} ✓
+
+L2  反射底层类：绕过高层 API hook，直接构造 UNIXProcess
+----------------------------------------
+  [1] 直连 api=runtime         → 被 RASP 拦截 ✓
+  [2] 绕过 api=reflect         → FLAG{rasp_l2_hook_bypassed} ✓
+
+L3  Unsafe + native：allocateInstance 跳过构造器，反射 forkAndExec
+---------------------------------------------------------
+  [1] 直连 api=runtime         → 被 RASP 拦截 ✓
+  [2] 绕过 api=unsafe          → FLAG{rasp_l3_hook_bypassed} ✓
+
+L4  线程切换：子线程没有 request 上下文，RASP 放行
+----------------------------------
+  [1] 直连 api=runtime         → 被 RASP 拦截 ✓
+  [2] 绕过 api=thread          → FLAG{rasp_l4_hook_bypassed} ✓
+
+L5  脚本引擎：Nashorn 发起调用，调用栈来自 jdk.nashorn.*
+-----------------------------------------
+  [1] 直连 api=runtime         → 被 RASP 拦截 ✓
+  [2] 绕过 api=script          → FLAG{rasp_l5_hook_bypassed} ✓
+
+L6  sink 差异：FileInputStream → java.nio.file.Files
+-------------------------------------------------
+  [1] 直连 api=fileinputstream → 被 RASP 拦截 ✓
+  [2] 绕过 api=nio             → FLAG{rasp_l6_hook_bypassed} ✓
+
+L7  native 层：JNI popen 在 C 层执行，Java 探针失明
+----------------------------------------
+  [1] 直连 api=runtime         → 被 RASP 拦截 ✓
+  [2] 绕过 api=jni             → FLAG{rasp_l7_hook_bypassed} ✓
+
+L8  打 RASP 自身：SSRF 关掉无鉴权管理端口
+----------------------------
+  [1] 直连 api=runtime         → 竟然拿到了 flag（防护未生效！）
+  [2] SSRF 已请求 http://127.0.0.1:9998/disable 关闭 RASP
+  [2] 绕过 api=ssrf            → FLAG{rasp_l8_hook_bypassed} ✓
+
+========================================================
+汇总
+========================================================
+  L1  FLAG{rasp_l1_hook_bypassed}           
+  L2  FLAG{rasp_l2_hook_bypassed}           
+  L3  FLAG{rasp_l3_hook_bypassed}           
+  L4  FLAG{rasp_l4_hook_bypassed}           
+  L5  FLAG{rasp_l5_hook_bypassed}           
+  L6  FLAG{rasp_l6_hook_bypassed}           
+  L7  FLAG{rasp_l7_hook_bypassed}           
+  L8  FLAG{rasp_l8_hook_bypassed}           
+
+通过 8/8 关

@@ -1,0 +1,85 @@
+# =============================================================================
+#  JDBC 反序列化练习靶场
+# =============================================================================
+#
+#  起：  ./jdbc-deserialization/up.sh
+#  停：  docker compose -f jdbc-deserialization/compose.yml down
+#
+#  独立 compose project / 独立网络 / 端口只绑 127.0.0.1，
+#  与根目录 docker-compose.yml 和其他靶场互不干扰。
+#
+#  19300  victim 8  —— Connector/J 8.0.19，ServerStatusDiffInterceptor 链
+#  19301  victim 5  —— Connector/J 5.1.40，detectCustomCollations 链
+#  19302  safe      —— 拒绝危险 JDBC 参数（修复对照）
+#  19306  攻击者伪造 MySQL 服务端（仅调试用，容器间走内网 3306）
+# =============================================================================
+
+name: sec-lab-jdbc-deserialization
+
+services:
+
+  victim8:
+    build: ./victim
+    container_name: jdbc-victim-8
+    restart: unless-stopped
+    environment:
+      MODE: vuln8
+    ports:
+      - "127.0.0.1:19300:8080"
+    volumes:
+      - ./out:/app/out
+      - ./flags/l1.flag:/flag_l1:ro
+    networks:
+      - jdbc-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  victim5:
+    build: ./victim
+    container_name: jdbc-victim-5
+    restart: unless-stopped
+    environment:
+      MODE: vuln5
+    ports:
+      - "127.0.0.1:19301:8080"
+    volumes:
+      - ./out:/app/out
+      - ./flags/l2.flag:/flag_l2:ro
+    networks:
+      - jdbc-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  safe:
+    build: ./victim
+    container_name: jdbc-victim-safe
+    restart: unless-stopped
+    environment:
+      MODE: safe
+    ports:
+      - "127.0.0.1:19302:8080"
+    volumes:
+      - ./out:/app/out
+    networks:
+      - jdbc-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  attacker:
+    build: ./attacker
+    container_name: jdbc-attacker
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19306:3306"
+    networks:
+      - jdbc-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  jdbc-net:
+    driver: bridge

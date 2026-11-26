@@ -1,0 +1,62 @@
+====== default_aes / php (1 rows) ======
+--- ENCODE ---
+	function Encrypt($data)
+	{
+		$key="e45e329feb5d925b"; //该密钥为连接密码32位md5值的前16位，默认连接密码rebeyond
+		return base64_encode(openssl_encrypt($data, "AES-128-ECB", $key,OPENSSL_PKCS1_PADDING));
+	}
+--- DECODE ---
+	function Decrypt($data)
+	{
+		$key="e45e329feb5d925b"; //该密钥为连接密码32位md5值的前16位，默认连接密码rebeyond
+		return openssl_decrypt(base64_decode($data), "AES-128-ECB", $key,OPENSSL_PKCS1_PADDING);
+	}
+====== default_xor / php (1 rows) ======
+--- ENCODE ---
+
+--- DECODE ---
+
+====== default_xor_base64 / php (1 rows) ======
+--- ENCODE ---
+function Encrypt($data)
+{
+    $key="e45e329feb5d925b"; 
+	for($i=0;$i<strlen($data);$i++) {
+    	$data[$i] = $data[$i]^$key[$i+1&15]; 
+    }
+    $bs="base64_"."encode";
+	$after=$bs($data."");
+    return $after;
+}
+--- DECODE ---
+function Decrypt($data)
+{
+    $key="e45e329feb5d925b"; 
+    $bs="base64_"."decode";
+	$after=$bs($data."");
+	for($i=0;$i<strlen($after);$i++) {
+    	$after[$i] = $after[$i]^$key[$i+1&15]; 
+    }
+    return $after;
+}
+====== aes_with_magic / php (1 rows) ======
+--- ENCODE ---
+    function Encrypt($data)
+    {
+        $key="e45e329feb5d925b"; //璇ュ瘑閽ヤ负杩炴帴瀵嗙爜32浣峬d5鍊肩殑鍓�16浣嶏紝榛樿杩炴帴瀵嗙爜rebeyond
+        $encrypted=base64_encode(openssl_encrypt($data, "AES-128-ECB", $key,OPENSSL_PKCS1_PADDING));
+        $magicNum=hexdec(substr($key,0,2))%16; //鏍规嵁瀵嗛挜鍔ㄦ�佺‘瀹氶瓟娉曞熬宸寸殑闀垮害
+        for($i=0;$i<$magicNum;$i++)
+        {
+            $encrypted=$encrypted.chr(mt_rand(0, 255)); //鎷兼帴榄旀硶灏惧反
+        }
+        return $encrypted;
+    }
+--- DECODE ---
+    function Decrypt($data)
+    {
+        $key="e45e329feb5d925b"; //璇ュ瘑閽ヤ负杩炴帴瀵嗙爜32浣峬d5鍊肩殑鍓�16浣嶏紝榛樿杩炴帴瀵嗙爜rebeyond
+        $magicNum=hexdec(substr($key,0,2))%16; //鍙杕agic tail闀垮害
+        $data=substr($data,0,strlen($data)-$magicNum); //鎴帀magic tail
+        return openssl_decrypt(base64_decode($data), "AES-128-ECB", $key,OPENSSL_PKCS1_PADDING);
+    }

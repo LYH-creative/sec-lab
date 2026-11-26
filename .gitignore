@@ -36,6 +36,12 @@ __pycache__/
 # 不需要把 jar 提交进仓库
 shiro/app/target/
 
+# ---- JDBC 反序列化靶场 ----
+# gadget 落地文件（每次 PoC 前会清掉，不进仓库）
+jdbc-deserialization/out/*.txt
+# Docker buildx 本地活动记录（沙箱里写不进 ~/.docker，up.sh 改到此处）
+.buildx/
+
 # ---- 日志 ----
 # 注意：webshell-hunt/access.log 是靶场内容，必须提交，不要在这里排除
 *.log

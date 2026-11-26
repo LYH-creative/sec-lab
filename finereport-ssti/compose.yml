@@ -1,0 +1,43 @@
+# =============================================================================
+#  帆软（FineReport）模板注入练习靶场
+# =============================================================================
+#
+#  起：  ./finereport-ssti/up.sh
+#  停：  docker compose -f finereport-ssti/compose.yml down
+#
+#  与根目录 docker-compose.yml 及其他靶场完全独立（独立 project name、
+#  独立网络），不需要先 ./lab.sh down。端口只绑 127.0.0.1。
+#
+#  19180 vuln      L1 表达式探测 / L2 RCE / L4 SQL 写 shell
+#  19181 filtered  L3 绕过天真黑名单
+#  19182 patched   L5 修复对照
+# =============================================================================
+
+name: sec-lab-finereport-ssti
+
+services:
+
+  fr-ssti-app:
+    build: ./app
+    container_name: finereport-ssti-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19180:8080"
+      - "127.0.0.1:19181:8081"
+      - "127.0.0.1:19182:8082"
+    volumes:
+      - ./flags/l1.flag:/flag_l1:ro
+      - ./flags/l2.flag:/flag_l2:ro
+      - ./flags/l3.flag:/flag_l3:ro
+      - ./flags/l4.flag:/flag_l4:ro
+      # 把 webroot 挂出来，方便练习者用编辑器看 VACUUM INTO 写出的 shell 文件
+      - ./app/webroot:/app/webroot
+    networks:
+      - fr-ssti-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  fr-ssti-net:
+    driver: bridge

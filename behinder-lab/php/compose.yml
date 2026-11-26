@@ -1,0 +1,18 @@
+services:
+  behinder-php:
+    image: php:8.1-apache
+    container_name: behinder-php
+    ports:
+      - "127.0.0.1:8921:80"
+    networks:
+      behnet:
+        ipv4_address: 10.99.0.10
+    volumes:
+      - ./www:/var/www/html
+
+networks:
+  behnet:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.99.0.0/24

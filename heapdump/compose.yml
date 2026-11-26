@@ -1,0 +1,43 @@
+# =============================================================================
+#  Actuator /heapdump 未授权访问练习靶场
+# =============================================================================
+#  起：  ./heapdump/up.sh
+#  停：  docker compose -f heapdump/compose.yml down
+#
+#  与根目录 docker-compose.yml 及其他靶场完全独立。端口只绑 127.0.0.1。
+#
+#  19390 vuln      L1/L2 actuator 全开，heapdump 直接下载
+#  19391 hidden    L3/L4 路径改成 /manage + env 打码
+#  19392 patched   L5  修复对照，heapdump 404
+# =============================================================================
+
+name: sec-lab-heapdump
+
+services:
+
+  heapdump-app:
+    build: ./app
+    container_name: heapdump-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19390:8080"
+      - "127.0.0.1:19391:8081"
+      - "127.0.0.1:19392:8082"
+    volumes:
+      - ./flags/l1.flag:/app/flags/l1.flag:ro
+      - ./flags/l2.flag:/app/flags/l2.flag:ro
+      - ./flags/l3.flag:/app/flags/l3.flag:ro
+      - ./flags/l4.flag:/app/flags/l4.flag:ro
+    environment:
+      # 模拟云环境注入的凭证，会进堆，可从 heapdump 挖出（L4）
+      CLOUD_ACCESS_KEY: "AKIAHEAPDUMPLABACCESS"
+      CLOUD_SECRET_KEY: "sk_live_REAL_SECRET_FROM_ENV_9x7K"
+    networks:
+      - heapdump-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  heapdump-net:
+    driver: bridge

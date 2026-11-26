@@ -1,15 +1,15 @@
 # SecLab · 安全靶场合集
 
-十四个靶场、33 个容器，全部只绑本机 `127.0.0.1`。
+十六个靶场、37 个容器，全部只绑本机 `127.0.0.1`。
 其中 11 个靶场由根编排统一管理（29 个容器，默认启动 26 个，ARP 按需），
-一条 `./lab.sh up` 全起来；另外 3 个（Java 内存马 / Kerberos / Log4Shell）
-保留独立 compose，各自一条命令起停，不污染主环境。
+一条 `./lab.sh up` 全起来；另外 6 个（Java 内存马 / Kerberos / Log4Shell /
+帆软模板注入 / FreeMarker 模板注入 / Tomcat 注入）保留独立 compose，各自一条命令起停，不污染主环境。
 
 覆盖 Web 常规漏洞、PHP / Java 反序列化、XXE、Gopher SSRF、JWT 绕过、
 Shiro 多版本（550 / 721 / 路径绕过）、Redis 未授权 RCE、webshell 应急排查、
 沙箱逃逸、请求重放与 AD CS 证书提权、Kerberos 黄金 / 白银票据、Log4Shell
-组件漏洞，以及 Java 内存马与网络层的 ARP 欺骗。每个靶场都自带纯标准库的
-验证脚本——先自己做，卡住了再拿来对答案。
+组件漏洞、帆软 / FreeMarker 模板注入、RASP 运行时防护绕过，以及 Java 内存马与网络层的 ARP 欺骗。
+每个靶场都自带纯标准库的验证脚本——先自己做，卡住了再拿来对答案。
 
 ```
 $ ./lab.sh up
@@ -27,10 +27,14 @@ $ ./lab.sh up
   Redis RCE      http://127.0.0.1:8911/       3 关 · redis 直连 16379
 ```
 ```
-# 以下三个独立靶场不随 ./lab.sh up 启动，各自单独起：
+# 以下六个独立靶场不随 ./lab.sh up 启动，各自单独起：
   Java 内存马    http://127.0.0.1:19090/       ./java-memshell/up.sh
   Kerberos       http://127.0.0.1:8907/        cd kerberos && sh setup.sh
   Log4Shell      http://127.0.0.1:19080/       ./log4shell/up.sh
+  帆软模板注入   http://127.0.0.1:19180/       ./finereport-ssti/up.sh
+  FreeMarker     http://127.0.0.1:19380/       ./freemarker-ssti/up.sh
+  Tomcat 注入    http://127.0.0.1:19200/home   ./tomcat-injection/up.sh
+  JDBC 反序列化  http://127.0.0.1:19300/       ./jdbc-deserialization/up.sh
 ```
 
 ---
@@ -54,9 +58,14 @@ $ ./lab.sh up
 | 12 | **Java 内存马** | http://127.0.0.1:19090/ | L0~L5：基线 → 注入 → 命中 → 运行时检测 → 重启消失 | 进阶 |
 | 13 | **Kerberos** | http://127.0.0.1:8907/ | 6 关：黄金 / 白银票据、PAC 签名、krbtgt 轮换 | 进阶 |
 | 14 | **Log4Shell** | http://127.0.0.1:19080/ | 4 关：JNDI 外带 → 远程 codebase RCE → 关键字绕过 → 加固对照 | 进阶 |
+| 15 | **帆软模板注入** | http://127.0.0.1:19180/ | 5 关：${} 探测与读文件 → RCE → 黑名单绕过 → VACUUM INTO 写 shell → 修复对照 | 进阶 |
+| 16 | **RASP 绕过** | http://127.0.0.1:18901/ | 8 关：真 Java Agent + ASM 插桩，等价 API / 反射 / Unsafe / 线程 / 脚本引擎 / JNI / SSRF | 进阶 |
+| 17 | **Tomcat 注入** | http://127.0.0.1:19200/home | 5 关三类：JDBC 拼接 SQLi / PUT 写 shell（12615）/ AJP 读 WEB-INF（1938）/ fastjson JNDI / SpEL 逃逸 | 进阶 |
+| 18 | **FreeMarker 模板注入** | http://127.0.0.1:19380/ | 5 关：${} 探测与读文件 → ?new Execute RCE → 黑名单绕过 → 落地 FTL shell → 修复对照 | 进阶 |
+| 19 | **JDBC 反序列化** | http://127.0.0.1:19300/ | 3 关：伪造 MySQL + Connector/J 8.x / 5.x 两条链 + 修复对照 | 进阶 |
 
-合计 69 个关卡 / 后门 / 实验。11~ 由 `./lab.sh up` 统一启动，
-12~14 在下方「独立靶场」一节里各自起停。
+合计 90 个关卡 / 后门 / 实验。11~19 中，11 与 16 由 `./lab.sh up` 统一启动，
+12~15 / 18 / 19 在下方「独立靶场」一节里各自起停。
 
 ---
 
@@ -358,6 +367,30 @@ docker compose -f log4shell/compose.yml down
 **逐层原理、认知纠错与四关实战输出在
 [`log4shell/Log4Shell-练习手册.md`](log4shell/Log4Shell-练习手册.md)**。
 
+#### Tomcat 注入 · 19200 ~ 19202
+
+一个 Tomcat 8.5.19 同时踩两个 CVE：PUT 尾斜杠写 shell（CVE-2017-12615，
+影响 8.5.0~8.5.19）和 AJP 属性读 WEB-INF（CVE-2020-1938，影响 < 8.5.51）。
+再加 JDBC 拼接 SQLi、fastjson 1.2.24 的 JNDI 反序列化、SpEL 的 `T()` 逃逸，
+三类注入一次打完。attacker 容器复用 Log4Shell 那套 LDAP + HTTP codebase。
+
+```bash
+./tomcat-injection/up.sh                       # 构建 + 启动 + 铺环境
+python3 tomcat-injection/poc/ghostcat.py       # L3 纯标准库 AJP 读文件
+curl -s http://127.0.0.1:19202/events          # L4 事件链复核
+docker compose -f tomcat-injection/compose.yml down
+```
+
+| 端口 | 服务 | 关卡 |
+|---|---|---|
+| 19200 | Tomcat HTTP | L1 SQLi / L2 PUT / L4 Fastjson / L5 SpEL |
+| 19201 | Tomcat AJP | L3 Ghostcat（脚本在 `poc/ghostcat.py`） |
+| 19202 | attacker HTTP | `/events` `/reset` 与 `.class` 托管 |
+
+详见 [`tomcat-injection/README.md`](tomcat-injection/README.md)。
+**逐层原理、五关实战输出与八个踩坑反证在
+[`tomcat-injection/Tomcat注入-练习手册.md`](tomcat-injection/Tomcat注入-练习手册.md)**。
+
 ---
 
 ## 端口占用
@@ -372,6 +405,7 @@ docker compose -f log4shell/compose.yml down
 | 8895 | xxe-web | XXE 五关 |
 | 8896 | gopher-web | Gopher 六关 |
 | 8898 | jwt-web | JWT 四关 |
+| 18901~18908 | rasp-bypass-web | RASP 绕过八关（9998 容器内管理端口不映射） |
 | 8899 | webshell-hunt | 应急响应 |
 | 8900 | sbox-web | 沙箱逃逸 L1~L4 |
 | 8901 | shiro-550 | Shiro 1.2.4，CVE-2016-4437 |
@@ -387,6 +421,19 @@ docker compose -f log4shell/compose.yml down
 | 19082 | log4shell-app | L4-2，log4j 2.17.1 对照（独立） |
 | 19089 | log4shell-attacker | 攻击者 HTTP：class 托管 / events（独立） |
 | 19090 | memshell-lab | Java 内存马 L0~L5（独立） |
+| 19180 | finereport-ssti-app | L1/L2/L4，帆软表达式引擎 vuln（独立） |
+| 19181 | finereport-ssti-app | L3，黑名单过滤对照（独立） |
+| 19182 | finereport-ssti-app | L5，类白名单 + SQL 只读修复对照（独立） |
+| 19380 | freemarker-ssti-app | L1/L2/L4，FreeMarker 2.3.32 vuln（独立） |
+| 19381 | freemarker-ssti-app | L3，关键字黑名单过滤对照（独立） |
+| 19382 | freemarker-ssti-app | L5，ALLOWS_NOTHING_RESOLVER + ?api 关闭（独立） |
+| 19200 | tomcat-injection-app | L1 SQLi / L2 PUT / L4 Fastjson / L5 SpEL（独立） |
+| 19201 | tomcat-injection-app | L3 Ghostcat，AJP 8009（独立） |
+| 19202 | tomcat-injection-attacker | 攻击者 HTTP：class / events（独立） |
+| 19300 | jdbc-victim-8 | Connector/J 8.0.19，SHOW SESSION STATUS 链（独立） |
+| 19301 | jdbc-victim-5 | Connector/J 5.1.40，SHOW COLLATION 链（独立） |
+| 19302 | jdbc-victim-safe | 危险 JDBC 参数拦截对照（独立） |
+| 19306 | jdbc-attacker | 伪造 MySQL 服务端，内网 3306（独立） |
 | 7070 | gopher-legacy-public | L1 的 gopher 靶子 |
 
 端口被占用时，改 `docker-compose.yml` 里对应服务的 `ports` 左侧数字即可。
@@ -418,11 +465,16 @@ sec-lab/
 ├── redis-rce/             # 11. Redis 未授权 RCE
 ├── java-memshell/         # 12. Java 内存马（独立编排，需宿主 javac）
 ├── kerberos/              # 13. Kerberos 黄金 / 白银票据（独立编排）
-└── log4shell/             # 14. Log4Shell 组件漏洞（独立编排）
+├── log4shell/             # 14. Log4Shell 组件漏洞（独立编排）
+├── finereport-ssti/       # 15. 帆软模板注入（独立编排）
+├── freemarker-ssti/       # 18. FreeMarker 模板注入（独立编排）
+├── rasp-bypass/           # 16. RASP 绕过（真 Java Agent + ASM 插桩，8 关）
+├── tomcat-injection/      # 17. Tomcat 注入五关（独立编排，三类注入）
+└── jdbc-deserialization/  # 19. JDBC 反序列化三关（独立编排）
 ```
 
 前 11 个靶场在根 `docker-compose.yml` 里统一编排；每个目录仍保留自己的
-`compose.yml`，可单独启动（见下一节）。后 3 个**只有子目录 compose**，
+`compose.yml`，可单独启动（见下一节）。后 4 个**只有子目录 compose**，
 不走根编排。
 
 ---
@@ -447,17 +499,21 @@ cd webshell-hunt && ./reset.sh
 容器名**，同时启动会冲突（`Conflict. The container name is already in use`），
 先 `./lab.sh down` 再进子目录起。
 
-三个独立靶场用**自己的 project name 和容器名**，不会跟根编排冲突，
+这些独立靶场用**自己的 project name 和容器名**，不会跟根编排冲突，
 可以随时起停，跟上面那份清单不是一回事：
 
 ```bash
 ./java-memshell/up.sh && python3 java-memshell/poc/run.py   # 宿主需要 javac
 cd kerberos && sh setup.sh && python3 poc/solve.py
 ./log4shell/up.sh && python3 log4shell/poc/verify.py
+./finereport-ssti/up.sh && python3 finereport-ssti/poc/verify.py
+./freemarker-ssti/up.sh && python3 freemarker-ssti/poc/verify.py
 ```
 
 单独停：`./java-memshell/down.sh`、`docker compose -f kerberos/compose.yml down`、
-`docker compose -f log4shell/compose.yml down`。
+`docker compose -f log4shell/compose.yml down`、
+`docker compose -f finereport-ssti/compose.yml down`、
+`docker compose -f freemarker-ssti/compose.yml down`（或 `./freemarker-ssti/down.sh`）。
 
 ---
 
@@ -562,10 +618,10 @@ challenge 和验签都是真算的，证书 / TGT 用 HMAC 代替 CA 与 krbtgt 
 没有 LDAP、RPC、TLS、EPA。哪些结论是实测、哪些只是真机加固清单，
 见 `replay-adcs/README.md` 与页面的 `/safe/check`。
 
-**Q：Java 内存马 / Kerberos / Log4Shell 为什么不在 `./lab.sh up` 里？**
-它们保留独立 compose：内存马依赖宿主机 `javac`，三个靶场各自有自己的
+**Q：Java 内存马 / Kerberos / Log4Shell / 帆软 / FreeMarker 模板注入 为什么不在 `./lab.sh up` 里？**
+它们保留独立 compose：内存马依赖宿主机 `javac`，这几个靶场各自有自己的
 project name 和端口，起停不影响主环境。`./lab.sh up` 只管前 11 个，
-这三个按「单独启动某一个靶场」一节里的命令各自起。
+这几个按「单独启动某一个靶场」一节里的命令各自起。
 
 **Q：想从局域网另一台机器访问。**
 默认只绑 `127.0.0.1`。改成 `LAB_BIND=0.0.0.0 ./lab.sh up` 会监听所有网卡——

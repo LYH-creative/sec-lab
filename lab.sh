@@ -60,7 +60,7 @@ preflight() {
 # =============================================================================
 ALL_CONTAINERS="lab-portal dvwa dvwa-db deser-php deser-php74 deser-java
 xxe-web xxe-internal gopher-web gopher-legacy-public gopher-legacy-internal
-gopher-redis gopher-db gopher-fpm jwt-web webshell-hunt
+gopher-redis gopher-db gopher-fpm jwt-web webshell-hunt rasp-bypass-web
 sbox-web sbox-sock sbox-vault sbox-priv replay-adcs
 redis-rce-redis redis-rce-web
 arp-gw arp-victim arp-attacker"
@@ -78,7 +78,7 @@ cleanup_conflicts() {
     # 旧项目的网络也要清：ARP 靶场固定用 172.28.0.0/24（脚本里 IP 写死），
     # 遗留网络占着这个网段会报 "Pool overlaps with other one on this address space"。
     for n in arp-lab_arpnet arp-lab_default deserialization_default dvwa_default \
-             jwt_default xxe_default webshell-hunt_default gopher_default; do
+             jwt_default xxe_default webshell-hunt_default gopher_default rasp-bypass_default; do
         docker network inspect "$n" >/dev/null 2>&1 || continue
         docker network rm "$n" >/dev/null 2>&1 \
             && warn "清理遗留网络 $n（占用固定网段）"
@@ -266,6 +266,7 @@ print_banner() {
     printf '  XXE           http://127.0.0.1:8895/\n'
     printf '  Gopher SSRF   http://127.0.0.1:8896/        %s另有 gopher://127.0.0.1:7070%s\n' "$C_DIM" "$C_0"
     printf '  JWT           http://127.0.0.1:8898/        %salice / alice123%s\n' "$C_DIM" "$C_0"
+    printf '  RASP 绕过     http://127.0.0.1:18901~18908/ %s8 关 · Java Agent + ASM hook%s\n' "$C_DIM" "$C_0"
     printf '  webshell-hunt http://127.0.0.1:8899/        %sdocker exec -it webshell-hunt bash%s\n' "$C_DIM" "$C_0"
     printf '  Sandbox Escape http://127.0.0.1:8900/       %sL1~L4 页面 · L5/L6 终端%s\n' "$C_DIM" "$C_0"
     printf '  Shiro 550      http://127.0.0.1:8901/       %s默认密钥 + CC6%s\n' "$C_DIM" "$C_0"
@@ -382,7 +383,7 @@ cmd_answer() {
         # 没指定靶场：只打印最上面的 flag 汇总表
         awk '/^## 一、flag 总表/{f=1} f&&/^## /&&!/flag 总表/{exit} f' "$f"
         echo
-        info "看某一关的完整思路：./lab.sh answer <dvwa|deser|xxe|gopher|jwt|hunt|escape|shiro|replay|arp|kerberos|log4shell|memshell>"
+        info "看某一关的完整思路：./lab.sh answer <dvwa|deser|xxe|gopher|jwt|rasp|hunt|escape|shiro|replay|arp|kerberos|log4shell|memshell|tomcat>"
         return 0
     fi
 
@@ -392,6 +393,7 @@ cmd_answer() {
         xx*|XX*)                        pat="XXE" ;;
         gopher|ssrf|Gopher)             pat="Gopher" ;;
         jwt|JWT)                        pat="JWT" ;;
+        rasp|RASP|Rasp)                 pat="RASP" ;;
         hunt|webshell|webshell-hunt)    pat="webshell-hunt" ;;
         escape|sandbox|sbox|沙箱)       pat="Sandbox Escape" ;;
         shiro|Shiro|550|721)            pat="Shiro" ;;
@@ -401,6 +403,7 @@ cmd_answer() {
         kerberos|票据|黄金|白银)         pat="Kerberos" ;;
         log4shell|log4j|Log4Shell)      pat="Log4Shell" ;;
         memshell|内存马)                pat="Java 内存马" ;;
+        tomcat|tomcat-injection|Tomcat注入) pat="Tomcat 注入" ;;
     esac
 
     # 注意：BSD awk（macOS 自带）不支持 IGNORECASE，用 tolower 代替
