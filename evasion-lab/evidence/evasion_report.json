@@ -1,0 +1,270 @@
+{
+  "meta": {
+    "generated_at": "2026-12-24T14:34:08",
+    "python_version": "3.12.13",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "go_version": "go version go1.27.3 darwin/arm64",
+    "src_xor_key": 90,
+    "pack_xor_key": 60,
+    "threshold": 50,
+    "feature_words": [
+      "BEACON-7f3a9c",
+      "c2.evasion-lab.example",
+      "/beacon/checkin",
+      "EvasionLabBeacon",
+      "MAGIC-MARKER-STATIC-DETECTION"
+    ],
+    "note": "简化静态检测器是教学模型，不是真实杀软/EDR 的判定"
+  },
+  "variants": [
+    {
+      "name": "baseline",
+      "description": "明文源码，默认编译",
+      "how": "go build -o build/baseline ./src/beacon.go",
+      "measure": {
+        "path": "build/baseline",
+        "size": 2413346,
+        "entropy": 6.9088,
+        "is_macho": true,
+        "symbol_count": 2365,
+        "undef_symbol_count": 58,
+        "strings_total": 17890,
+        "feature_hits": [
+          "BEACON-7f3a9c",
+          "c2.evasion-lab.example",
+          "/beacon/checkin",
+          "EvasionLabBeacon",
+          "MAGIC-MARKER-STATIC-DETECTION"
+        ],
+        "feature_hit_count": 5,
+        "build_path_leak": true
+      },
+      "score": {
+        "score": 125,
+        "alert": true,
+        "rules": [
+          {
+            "rule": "feature_hit_each_20",
+            "points": 100,
+            "note": "字符串命中 5 个特征词"
+          },
+          {
+            "rule": "symbols_present_15",
+            "points": 15,
+            "note": "符号表仍在（nm=2365）"
+          },
+          {
+            "rule": "build_path_leak_10",
+            "points": 10,
+            "note": "构建路径泄露"
+          }
+        ]
+      },
+      "run": {
+        "executable": true,
+        "returncode": 0,
+        "output": "beacon: BEACON-7f3a9c-heartbeat\nwould contact: c2.evasion-lab.example /beacon/checkin\nuser-agent: EvasionLabBeacon/0.1\nmarker: MAGIC-MARKER-STATIC-DETECTION\nnote: benign demo, no network, no command execution"
+      }
+    },
+    {
+      "name": "stripped",
+      "description": "明文源码 + -trimpath -ldflags '-s -w'",
+      "how": "go build -trimpath -ldflags '-s -w' -o build/stripped ./src/beacon.go",
+      "measure": {
+        "path": "build/stripped",
+        "size": 1571250,
+        "entropy": 6.0746,
+        "is_macho": true,
+        "symbol_count": 0,
+        "undef_symbol_count": 58,
+        "strings_total": 7048,
+        "feature_hits": [
+          "BEACON-7f3a9c",
+          "c2.evasion-lab.example",
+          "/beacon/checkin",
+          "EvasionLabBeacon",
+          "MAGIC-MARKER-STATIC-DETECTION"
+        ],
+        "feature_hit_count": 5,
+        "build_path_leak": false
+      },
+      "score": {
+        "score": 100,
+        "alert": true,
+        "rules": [
+          {
+            "rule": "feature_hit_each_20",
+            "points": 100,
+            "note": "字符串命中 5 个特征词"
+          }
+        ]
+      },
+      "run": {
+        "executable": true,
+        "returncode": 0,
+        "output": "beacon: BEACON-7f3a9c-heartbeat\nwould contact: c2.evasion-lab.example /beacon/checkin\nuser-agent: EvasionLabBeacon/0.1\nmarker: MAGIC-MARKER-STATIC-DETECTION\nnote: benign demo, no network, no command execution"
+      }
+    },
+    {
+      "name": "xorstr",
+      "description": "字符串异或源码，默认编译",
+      "how": "go build -o build/xorstr ./src/beacon_xor.go",
+      "measure": {
+        "path": "build/xorstr",
+        "size": 2413506,
+        "entropy": 6.9108,
+        "is_macho": true,
+        "symbol_count": 2370,
+        "undef_symbol_count": 58,
+        "strings_total": 17345,
+        "feature_hits": [],
+        "feature_hit_count": 0,
+        "build_path_leak": true
+      },
+      "score": {
+        "score": 25,
+        "alert": false,
+        "rules": [
+          {
+            "rule": "symbols_present_15",
+            "points": 15,
+            "note": "符号表仍在（nm=2370）"
+          },
+          {
+            "rule": "build_path_leak_10",
+            "points": 10,
+            "note": "构建路径泄露"
+          }
+        ]
+      },
+      "run": {
+        "executable": true,
+        "returncode": 0,
+        "output": "beacon: BEACON-7f3a9c-heartbeat\nwould contact: c2.evasion-lab.example /beacon/checkin\nuser-agent: EvasionLabBeacon/0.1\nmarker: MAGIC-MARKER-STATIC-DETECTION\nnote: benign demo, no network, no command execution"
+      }
+    },
+    {
+      "name": "xorstr_stripped",
+      "description": "字符串异或源码 + -trimpath -ldflags '-s -w'",
+      "how": "go build -trimpath -ldflags '-s -w' -o build/xorstr_stripped ./src/beacon_xor.go",
+      "measure": {
+        "path": "build/xorstr_stripped",
+        "size": 1571250,
+        "entropy": 6.0748,
+        "is_macho": true,
+        "symbol_count": 0,
+        "undef_symbol_count": 58,
+        "strings_total": 6719,
+        "feature_hits": [],
+        "feature_hit_count": 0,
+        "build_path_leak": false
+      },
+      "score": {
+        "score": 0,
+        "alert": false,
+        "rules": []
+      },
+      "run": {
+        "executable": true,
+        "returncode": 0,
+        "output": "beacon: BEACON-7f3a9c-heartbeat\nwould contact: c2.evasion-lab.example /beacon/checkin\nuser-agent: EvasionLabBeacon/0.1\nmarker: MAGIC-MARKER-STATIC-DETECTION\nnote: benign demo, no network, no command execution"
+      }
+    },
+    {
+      "name": "packed_xor",
+      "description": "整文件 XOR 0x3C（与源码 key 0x5A 不同；不可执行）",
+      "how": "python: bytes ^ 0x3C（全文件）",
+      "measure": {
+        "path": "build/packed_xor.bin",
+        "size": 1571250,
+        "entropy": 6.0748,
+        "is_macho": false,
+        "symbol_count": 0,
+        "undef_symbol_count": 0,
+        "strings_total": 59033,
+        "feature_hits": [],
+        "feature_hit_count": 0,
+        "build_path_leak": false
+      },
+      "score": {
+        "score": 25,
+        "alert": false,
+        "rules": [
+          {
+            "rule": "not_macho_25",
+            "points": 25,
+            "note": "不是合法 Mach-O 格式"
+          }
+        ]
+      },
+      "run": {
+        "executable": false,
+        "output": ""
+      }
+    },
+    {
+      "name": "packed_gzip",
+      "description": "gzip -9 压缩整文件（压缩壳形态；不可执行）",
+      "how": "python: gzip.compress(raw, compresslevel=9, mtime=0)",
+      "measure": {
+        "path": "build/packed_gzip.gz",
+        "size": 678265,
+        "entropy": 7.9804,
+        "is_macho": false,
+        "symbol_count": 0,
+        "undef_symbol_count": 0,
+        "strings_total": 6796,
+        "feature_hits": [],
+        "feature_hit_count": 0,
+        "build_path_leak": false
+      },
+      "score": {
+        "score": 55,
+        "alert": true,
+        "rules": [
+          {
+            "rule": "high_entropy_30",
+            "points": 30,
+            "note": "高熵（可能加密/加壳）"
+          },
+          {
+            "rule": "not_macho_25",
+            "points": 25,
+            "note": "不是合法 Mach-O 格式"
+          }
+        ]
+      },
+      "run": {
+        "executable": false,
+        "output": ""
+      }
+    },
+    {
+      "name": "loader",
+      "description": "go:embed gzip payload 的 loader（运行期解压再执行；stripped）",
+      "how": "go build -trimpath -ldflags '-s -w' -o build/loader ./loader",
+      "measure": {
+        "path": "build/loader",
+        "size": 2556034,
+        "entropy": 6.8244,
+        "is_macho": true,
+        "symbol_count": 0,
+        "undef_symbol_count": 74,
+        "strings_total": 14897,
+        "feature_hits": [],
+        "feature_hit_count": 0,
+        "build_path_leak": false
+      },
+      "score": {
+        "score": 0,
+        "alert": false,
+        "rules": []
+      },
+      "run": {
+        "executable": true,
+        "returncode": 0,
+        "output": "[loader] embedded(gzip) size: 678265\n[loader] payload output:\nbeacon: BEACON-7f3a9c-heartbeat\nwould contact: c2.evasion-lab.example /beacon/checkin\nuser-agent: EvasionLabBeacon/0.1\nmarker: MAGIC-MARKER-STATIC-DETECTION\nnote: benign demo, no network, no command execution\n[loader] temp payload removed"
+      }
+    }
+  ]
+}

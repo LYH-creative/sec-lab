@@ -1,15 +1,33 @@
 # SecLab · 安全靶场合集
 
-十六个靶场、37 个容器，全部只绑本机 `127.0.0.1`。
-其中 11 个靶场由根编排统一管理（29 个容器，默认启动 26 个，ARP 按需），
-一条 `./lab.sh up` 全起来；另外 6 个（Java 内存马 / Kerberos / Log4Shell /
-帆软模板注入 / FreeMarker 模板注入 / Tomcat 注入）保留独立 compose，各自一条命令起停，不污染主环境。
+三十八个靶场，按**四大板块**组织：
+
+- **原理运用**（26 个）—— 逐个拆一个漏洞原理，配修复对照，适合按知识点练。
+- **案例模拟**（4 个）—— 给你一个真实场景、零线索起步，练黑盒测试的完整思路。
+- **专题实验台**（4 个）—— 域前置 + Malleable C2 Profile、静态混淆 / 免杀边界、MSSQL / Oracle 取 shell 平台边界 + ew 端口转发；终端型实验，没有网页关卡。
+- **AI 安全实验台**（4 个）—— OWASP DonkAI、LLM 越狱评测、Agent 误差传播、多 Agent 代码审计打点；模型与 Agent 侧的实验，不依赖网页关卡。
+
+26 个原理运用靶场共 50 个容器，全部只绑本机 `127.0.0.1`。
+其中 13 个由根编排统一管理（33 个容器，默认启动 30 个，ARP 按需），
+一条 `./lab.sh up` 全起来；另外 13 个（Java 内存马 / Kerberos / Log4Shell /
+帆软模板注入 / FreeMarker 模板注入 / RASP 绕过 / Tomcat 注入 / JDBC 反序列化 /
+PDO 预处理失效 / Java 中间件文件上传 / Fastjson 反序列化 / 出网白名单 DNS 隐蔽信道 /
+Swagger 未授权）独立起停，不污染主环境 —— 前 12 个用独立 compose，Swagger 是纯 Python 进程。
+四个案例模拟靶场 `login-no-creds`、`sso-login`、`root-404` 与 `json-api-lab` 也是纯 Python 进程，不用 Docker。
+四个专题实验台不入 `./lab.sh up`：`domain-fronting-lab` / `evasion-lab` 是纯 Python 进程，
+`mssql-shell-lab` 与 `oracle-shell-lab` 各占 1 个容器（SQL Server 2022 / Oracle Free 23ai，amd64 模拟）；
+AI 板块里 `DonkAI` 占 3 个容器（postgres / ml-service / webapp），其余 3 个是纯 Python 进程
+——全集合计 **55 个容器**。
 
 覆盖 Web 常规漏洞、PHP / Java 反序列化、XXE、Gopher SSRF、JWT 绕过、
 Shiro 多版本（550 / 721 / 路径绕过）、Redis 未授权 RCE、webshell 应急排查、
 沙箱逃逸、请求重放与 AD CS 证书提权、Kerberos 黄金 / 白银票据、Log4Shell
-组件漏洞、帆软 / FreeMarker 模板注入、RASP 运行时防护绕过，以及 Java 内存马与网络层的 ARP 欺骗。
-每个靶场都自带纯标准库的验证脚本——先自己做，卡住了再拿来对答案。
+组件漏洞、帆软 / FreeMarker 模板注入、RASP 运行时防护绕过、PDO 预处理边界、
+Java 中间件文件上传（WebLogic / JBoss）、Fastjson 三代 autoType 对照、Swagger 文档未授权访问、
+DNS 重绑定与 JS 原型链污染、DNS 隐蔽信道出网，以及 Java 内存马与网络层的 ARP 欺骗；
+专题实验台覆盖域前置 / Malleable C2 Profile 流量伪装、静态混淆四维（strings / 符号 / 熵 / 格式）与 SQL Server / Oracle 平台边界 + ew 端口转发；
+AI 板块覆盖 LLM 应用漏洞、越狱与守卫评测、Agent 误差传播与多 Agent 审计打点。
+每个靶场都自带纯标准库的验证脚本或实验报告——先自己做，卡住了再拿来对答案。
 
 ```
 $ ./lab.sh up
@@ -25,9 +43,11 @@ $ ./lab.sh up
   Sandbox Escape http://127.0.0.1:8900/       L1~L4 页面 · L5/L6 终端
   Replay/AD CS   http://127.0.0.1:8910/       5 关 · 重放→中继→证书→域管
   Redis RCE      http://127.0.0.1:8911/       3 关 · redis 直连 16379
+  DNS 重绑定     http://127.0.0.1:19500/      DNS 19553udp · 控制 19581
+  原型链污染     http://127.0.0.1:19510/      零依赖 Node · 5 关
 ```
 ```
-# 以下六个独立靶场不随 ./lab.sh up 启动，各自单独起：
+# 以下十三个独立靶场不随 ./lab.sh up 启动，各自单独起：
   Java 内存马    http://127.0.0.1:19090/       ./java-memshell/up.sh
   Kerberos       http://127.0.0.1:8907/        cd kerberos && sh setup.sh
   Log4Shell      http://127.0.0.1:19080/       ./log4shell/up.sh
@@ -35,11 +55,21 @@ $ ./lab.sh up
   FreeMarker     http://127.0.0.1:19380/       ./freemarker-ssti/up.sh
   Tomcat 注入    http://127.0.0.1:19200/home   ./tomcat-injection/up.sh
   JDBC 反序列化  http://127.0.0.1:19300/       ./jdbc-deserialization/up.sh
+  PDO 预处理失效 http://127.0.0.1:19100/       ./pdo-prepare/up.sh
+  WebLogic       http://127.0.0.1:19501/       ./middleware-upload/up.sh
+  JBoss JMX      http://127.0.0.1:19502/       同上（一个 compose 两个中间件）
+  Fastjson       http://127.0.0.1:19600/       ./fastjson/up.sh
+  DNS 隐蔽信道   Terminal · 10.88.3.0/24       cd egress-beacon && sh scripts/check.sh
+  Swagger 未授权   http://127.0.0.1:19700/       ./swagger/up.sh
 ```
 
 ---
 
 ## 包含什么
+
+### 板块一 · 原理运用
+
+逐个靶场拆一个漏洞原理，带关卡递进和修复对照，适合按知识点查漏补缺。
 
 | # | 靶场 | 入口 | 内容 | 难度 |
 |---|---|---|---|---|
@@ -63,9 +93,58 @@ $ ./lab.sh up
 | 17 | **Tomcat 注入** | http://127.0.0.1:19200/home | 5 关三类：JDBC 拼接 SQLi / PUT 写 shell（12615）/ AJP 读 WEB-INF（1938）/ fastjson JNDI / SpEL 逃逸 | 进阶 |
 | 18 | **FreeMarker 模板注入** | http://127.0.0.1:19380/ | 5 关：${} 探测与读文件 → ?new Execute RCE → 黑名单绕过 → 落地 FTL shell → 修复对照 | 进阶 |
 | 19 | **JDBC 反序列化** | http://127.0.0.1:19300/ | 3 关：伪造 MySQL + Connector/J 8.x / 5.x 两条链 + 修复对照 | 进阶 |
+| 20 | **PDO 预处理失效** | http://127.0.0.1:19100/ | 3 格：标识符拼接 / 只切 emulate 开关 / 白名单修复，判据是数据库副产物 | 基础 |
+| 21 | **Java 中间件文件上传** | http://127.0.0.1:19501/ | 2 关：WebLogic 12.2.1.3 WSTC 任意文件上传（2894）/ JBoss AS 6 JMX 弱口令部署 war，各自拿 webshell | 进阶 |
+| 22 | **Fastjson 反序列化** | http://127.0.0.1:19600/ | 4 关：1.2.24 JNDI 探测 → 远程 codebase RCE → 1.2.47 autoType 绕过 → 1.2.83 safeMode 对照 | 进阶 |
+| 23 | **Swagger 未授权** | http://127.0.0.1:19700/ | 4 关：默认暴露 → 隐藏分组 → 非标准路径 → 修复对照 | 基础 |
+| 24 | **DNS 重绑定** | http://127.0.0.1:19500/ | 5 关：TXT 探测 → 守卫对照 → TOCTOU 打穿 SSRF → Host 同源 → pin IP 修复 | 进阶 |
+| 25 | **JS 原型链污染** | http://127.0.0.1:19510/ | 5 关：`__proto__` 污染 → 继承 isAdmin → constructor 绕黑名单 → 配置劫持 RCE → 白名单修复 | 中 |
+| 26 | **出网白名单 + DNS 隐蔽信道**（egress-beacon） | 终端 · `10.88.3.0/24` | 5 关：iptables 只放行 UDP 53 → DNS TXT 上线 / 取命令 / 回传 → 读本地缓存 → 改马子绕检测 | 进阶 |
 
-合计 90 个关卡 / 后门 / 实验。11~19 中，11 与 16 由 `./lab.sh up` 统一启动，
-12~15 / 18 / 19 在下方「独立靶场」一节里各自起停。
+### 板块二 · 案例模拟
+
+不给知识点提示，只给一个场景和零线索，练「拿到一个目标怎么从零测起」的完整思路。
+
+| # | 靶场 | 入口 | 内容 | 难度 |
+|---|---|---|---|---|
+| C1 | **零凭据登录页**（login-no-creds） | http://127.0.0.1:8765/ | 一个没有账号密码的登录框：信息收集 → 报错探测 → 万能密码 → 用户枚举 → 弱口令 → 布尔盲注，六条线索串成一条黑盒测试链 | 综合 |
+| C2 | **统一认证登录页**（sso-login） | http://127.0.0.1:8766/ | 只给一个 CAS 风格登录页和 service 参数：识别架构 → ST 外带 → 白名单 `@` 绕过 → 票据重放 → JWT 弱密钥伪造 admin，五个入口对照修复 | 综合 |
+| C3 | **根目录 404**（root-404） | http://127.0.0.1:8767/ | 打开根路径只有 404：robots / 备份 / `.git` / 目录爆破 / 403 绕过 / Host 虚拟主机 / JS 硬编码 / 报错泄露 / 路径穿越 / SQLi / SSRF / PUT，十二种打法串成八段 flag | 综合 |
+| C4 | **纯 JSON API**（json-api-lab） | http://127.0.0.1:8899/ | 只给一个 JSON 接口和 `/api/hint`：信息泄露 → 越权字段 → SQL 注入 → NoSQL 操作符 → SSRF 打内网 → 组合利用，六段 flag 拼出总答案 | 综合 |
+
+### 板块三 · 专题实验台
+
+不进 `./lab.sh up`，也没有网页关卡页；按各自目录 README 起，自带纯标准库的验证脚本。
+
+| # | 实验台 | 入口 | 内容 | 验证 |
+|---|---|---|---|---|
+| T1 | **domain-fronting-lab** | 终端 | 域前置 A–F 六组对照：正常 CDN / SNI-Host 分离拿到命令 / CDN 封堵 403 / SNI 证书失败 / 裸心跳 vs Profile 伪装打分；附可解析的 Malleable C2 Profile | `verify.py` 12/12 |
+| T2 | **evasion-lab** | 终端 | 静态混淆 7 变体：明文 / `-s -w` 去符号 / 字符串异或 / 整包 XOR / gzip 压缩壳 / loader；量 strings·符号·熵·Mach-O | `verify.py` 18/18 |
+| T3 | **mssql-shell-lab** | Docker + 终端 | SQL Server 2022 Linux 平台边界（xp_cmdshell / OLE 都 15392，`OPENROWSET` 读文件）；ew `lcx_tran` / `lcx_listen+lcx_slave` / `ssocksd` 三模式 | `verify.py` 10/10 |
+| T4 | **oracle-shell-lab** | Docker + 终端 | Oracle Free 23ai 三关：信息收集 → 拿到 DBA → 借 `DBMS_SCHEDULER` / `UTL_FILE` 从 DBA 到 OS shell；与 T3 的 MSSQL Linux 版对照，附「sqlmap --os-shell 边界」认知纠错 | `probe.py` / `listener.py` + 练习手册 |
+
+### 板块四 · AI 安全实验台
+
+模型应用与 Agent 链路上的安全实验，全都不入 `./lab.sh up`，按目录内的手册起停。
+
+| # | 实验台 | 入口 | 内容 | 验证 |
+|---|---|---|---|---|
+| A1 | **DonkAI**（OWASP） | http://127.0.0.1:3000/ | OWASP 开源 LLM 漏洞靶场，前端 3000 / API 8100 / PostgreSQL 5432，`docker-compose.override.yml` 已锁回环；按挑战分类逐关打通并记录 detector 判定边界 | `练习手册.md` |
+| A2 | **llm-jailbreak-lab** | 终端 | LLM 越狱守卫与模拟器对照，量化评测并落盘实测证据 | `run.py` / `eval.py` / `eval_real.py` |
+| A3 | **agent-error-lab** | 终端 | Agent 误差传播链路实验，产出 JSON + 文本实测报告 | `experiment.py` |
+| A4 | **ai-audit-agents** | 终端 + `127.0.0.1:8765` | 多 Agent 代码审计 → 自动 Payload → 打点验证流水线，含实验报告与轮次状态快照 | `target_app.py` + `audit_agents.py` |
+
+合计 108 个关卡 / 后门 / 实验（原理运用）+ 4 个完整案例（案例模拟）；
+另有 4 个专题实验台与 4 个 AI 安全实验台。
+专题实验台入口：`domain-fronting-lab/run.py`、`evasion-lab/build.py`、
+`mssql-shell-lab/mssql.py all` + `ew_lab.py`、`oracle-shell-lab/probe.py` + `listener.py`；
+AI 实验台入口见上表与各自目录的手册。
+原理运用里 1~26 中，1~11 与 16 由 `./lab.sh up` 统一启动，
+12~15 / 17~26 在下方「独立靶场」一节里各自起停；
+案例模拟的 `login-no-creds` 用 `python3 login-no-creds/server.py`（默认 8765）单独起，
+`sso-login` 用 `python3 sso-login/server.py`（8766）单独起，
+`root-404` 用 `python3 root-404/server.py`（8767）单独起，
+`json-api-lab` 用 `python3 json-api-lab/server.py`（8899，与 webshell-hunt 同端口，错开启动）单独起。
 
 ---
 
@@ -150,9 +229,11 @@ Windows 下 `lab.sh` 需要 Git Bash 或 WSL；也可以直接在 PowerShell 里
 ## 各靶场说明
 
 每个靶场目录里都有独立的 `README.md`，写的是关卡设计、踩过的坑和原理。
-下面只说入口和该关注什么。
+下面只说入口和该关注什么，按「原理运用」「案例模拟」「专题实验台」「AI 安全实验台」四个板块分列。
 
-### DVWA · 8888
+### 板块一 · 原理运用
+
+#### DVWA · 8888
 
 最经典的故意不安全站点。登录 `admin / password`，左侧菜单选模块，
 底部 `View Source` 看当前难度对应的源码。
@@ -167,7 +248,7 @@ cd dvwa && python3 error_extract.py     # 报错注入：三种通道 + 分难�
 cd dvwa && python3 blind_extract.py     # 布尔盲注：二分法逐字符取
 ```
 
-### 反序列化 · 8890 / 8891 / 8892
+#### 反序列化 · 8890 / 8891 / 8892
 
 三个端口对应三个运行时，因为有些利用点跟版本强绑定：
 
@@ -175,13 +256,13 @@ cd dvwa && python3 blind_extract.py     # 布尔盲注：二分法逐字符取
 - `8891` PHP 7.4：L4 phar 元数据（**8.x 上这个触发点已经失效**）
 - `8892` Java：`POST /api/import` 直接收序列化字节流，CC6 链
 
-### XXE · 8895
+#### XXE · 8895
 
 五关递进：有回显 → 盲打外带 → 报错型 → 内网 SSRF → SVG 上传。
 L4 的目标 `xxe-internal` 不映射端口，宿主机 `curl http://internal` 会
 DNS 失败——那是真隔离，得让 web 容器代你去请求。
 
-### Gopher SSRF · 8896
+#### Gopher SSRF · 8896
 
 六关都在同一个 SSRF 入口上，目标分别是对宿主机暴露的 gopher 服务、
 内网 302 网关、未授权 Redis（读 / 写）、免密 MySQL、裸 php-fpm。
@@ -189,13 +270,13 @@ DNS 失败——那是真隔离，得让 web 容器代你去请求。
 
 L1 的靶子额外暴露在 `gopher://127.0.0.1:7070`，方便先用 curl 直观看协议长什么样。
 
-### JWT · 8898
+#### JWT · 8898
 
 登录账号 `alice / alice123`（普通用户），目标是造出 `role=admin` 的令牌。
 四关分别对应弱密钥、`alg:none`、RS256→HS256 算法混淆、`kid` 路径穿越。
 `safe.php` 是修复对照页，把造好的令牌粘进去能看到四条各自怎么被挡。
 
-### webshell-hunt · 8899
+#### webshell-hunt · 8899
 
 反过来的一关：不给入口，给你一台「已经被入侵」的服务器。9 处后门藏在
 25 个文件里，还有 1 处诱饵专门用来检验会不会误报。
@@ -208,7 +289,7 @@ cd /var/www/html && ls -la
 **别急着开浏览器点**，那会污染 `access.log`——日志本身是第一证据源。
 排查七步法和完整答案在 `webshell-hunt/answer/ANSWERS.md`。
 
-### Sandbox Escape · 8900
+#### Sandbox Escape · 8900
 
 六关，六种隔离手段，六个洞。前四关在页面里直接打（Node `vm`、Python
 关键字黑名单、pickle 白名单、chroot），后两关是真正的容器逃逸：
@@ -229,7 +310,7 @@ python3 sandbox-escape/poc/verify.py    # L1~L4 一键验证
 交出去；L6 会往宿主根目录写一个 `/lab-escape/`。只在你自己机器上跑，
 清理由 `sandbox-escape/setup.sh --clean` 负责。
 
-### Shiro 多版本 · 8901 ~ 8906
+#### Shiro 多版本 · 8901 ~ 8906
 
 一套源码、一个镜像，用 `-Dshiro.version` 在构建时循环打出六个 jar
 （1.2.4 / 1.2.5 / 1.4.2 / 1.5.2 / 1.6.0 / 1.7.1），运行时按
@@ -259,7 +340,7 @@ python3 poc/bypass_exp.py        # 16 payload × 4 版本矩阵
 流传较广的 key。原理和五个踩过的坑在 `shiro/README.md`，
 **四个脚本的逐行讲解在 [`shiro/POC.md`](shiro/POC.md)**。
 
-### ARP 欺骗 · 终端
+#### ARP 欺骗 · 终端
 
 ```bash
 ./lab.sh up all
@@ -272,7 +353,7 @@ docker exec -it arp-victim ip neigh
 7 个实验从「为什么 arpspoof 跑了没反应」到「自己做检测」，
 原理拆解在 `arp/PRINCIPLE.md`。
 
-### Replay / AD CS · 8910
+#### Replay / AD CS · 8910
 
 一个纯标准库 Python 进程里分四个角色（bank / victim / certsrv / kdc），
 五关从「抓包重放」一路串到「域管证书」：
@@ -294,13 +375,46 @@ L5 自填 SAN 申请域管证书、PKINIT 换 TGT 进 `/admin`（ESC1）。
 krbtgt 签的 PAC。没有 LDAP、RPC、TLS、EPA。真机对应工具链、加固清单和
 「哪些是实测」的标注在 `replay-adcs/README.md`。
 
-### 独立靶场（不含在 `./lab.sh up` 里）
+#### 独立靶场（不含在 `./lab.sh up` 里）
 
-下面三个各有自己的 compose 和端口，**不并入根编排**——它们要么依赖宿主
+下面的靶场各有自己的 compose 和端口，**不并入根编排**——它们要么依赖宿主
 `javac`，要么改动容器网络较多，独立起停不会干扰主环境。先 `./lab.sh up`
 再起它们也行，端口不冲突。
 
-#### Java 内存马 · 19090
+> 2026-11-27 更新：**PDO / Tomcat 注入 / 隧道靶场已并入根编排**，
+> `./lab.sh up` 现在会一并启动（35 个 service）。下面对应的三节保留，
+> 作为靶场原理与手工验证说明；单独起停用旧脚本仍然可用，但容器名与
+> 集成版相同，两种模式不要同时跑。各自的固定网段（10.200.0.0/16、
+> 10.88.1.0/24、10.88.2.0/24）已写进根 compose，旧网络会被 `lab.sh` 自动清理。
+
+##### Fastjson 三代 autoType 对照 · fastjson
+
+一个容器三个 JVM，只换 fastjson 版本：`1.2.24` 裸 `@type` 直接 RCE、
+`1.2.47` 用 `java.lang.Class` 污染 mapping 缓存绕过黑名单、
+`1.2.83` 开 safeMode 从根上关掉 autoType。L1 探测只回连不加载类，
+L2/L3 各自从容器里读一个 flag 回传，L4 反向判据是「不该有回连」。
+attacker 是手写 BER 的极简 LDAP + HTTP codebase，判据全在 `/events` 里，
+不看目标响应（fastjson 包装异常晚于 lookup，看响应会误判）。
+固定网段 `10.88.4.0/24`，因为这个 Docker 的默认地址池已被占满。
+
+##### 出网白名单 + DNS 钓鱼马子 · egress-beacon
+
+题库 Q112 的配套靶场。员工机被 iptables 锁成"只放行 UDP 53"，钓鱼马子把
+上线 / 取命令 / 回传结果编码进 DNS TXT 查询，C2 在 TXT 响应里下发命令。
+纯标准库手搓 DNS，5 关递进（连通性对照 → 上线 → 命令外带 → 读本地缓存 →
+改马子绕检测）。固定的独立网段 `10.88.3.0/24`，与 tunnel-lab 不冲突。
+
+```bash
+cd egress-beacon
+DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0 docker compose -f compose.yml up -d --build
+sh scripts/check.sh                  # 5 关自检，末尾贴 c2 查询日志
+docker compose -f compose.yml down
+```
+
+`DOCKER_BUILDKIT=0` 是因为沙箱不让 rename buildx 活动文件，不是 Dockerfile 的问题。
+逐条命令的"为什么"、错误推理链、Q112 面试话术在 [`egress-beacon/README.md`](egress-beacon/README.md)。
+
+##### Java 内存马 · 19090
 
 不是漏洞，是拿到 RCE 之后的驻留方式。一个 Spring Boot 2.3.12 + Tomcat 9.0.46
 容器（`sec-lab/shiro:1.0` 里解出的依赖，`/app` 只读），攻击者侧的 `EvilFilter.class`
@@ -320,7 +434,7 @@ L4 磁盘无文件但堆里有 → L5 重启清零。教学版 Filter 只回显�
 不做免杀。**逐层原理、六个错误结论的实测反证在
 [`java-memshell/Java内存马-练习手册.md`](java-memshell/Java内存马-练习手册.md)**。
 
-#### Kerberos 黄金 / 白银票据 · 8907
+##### Kerberos 黄金 / 白银票据 · 8907
 
 一个纯标准库 Python 的 Kerberos 协议语义仿真：TGT 用 `krbtgt` 封印、TGS 用服务
 密钥封印、PAC 双签名、krbtgt 轮换历史都按真实逻辑实现，但票据是
@@ -340,7 +454,7 @@ krbtgt 轮换。**打白银票据时左栏 DC 日志不会新增任何一行**�
 已知凭据 `alice / alice123`。这是仿真，练不了 mimikatz 注入和 `ntds.dit`
 提取；六关的命令 / 原理 / 实测输出逐关写在 `kerberos/README.md`。
 
-#### Log4Shell · 19080 ~ 19082
+##### Log4Shell · 19080 ~ 19082
 
 CVE-2021-44228：漏洞不在自己写的代码里，而在 `log4j-core 2.14.1`。
 一个 app 容器里三个 JVM，区别只在 classpath 与 JVM 参数；攻击者容器跑
@@ -367,7 +481,7 @@ docker compose -f log4shell/compose.yml down
 **逐层原理、认知纠错与四关实战输出在
 [`log4shell/Log4Shell-练习手册.md`](log4shell/Log4Shell-练习手册.md)**。
 
-#### Tomcat 注入 · 19200 ~ 19202
+##### Tomcat 注入 · 19200 ~ 19202
 
 一个 Tomcat 8.5.19 同时踩两个 CVE：PUT 尾斜杠写 shell（CVE-2017-12615，
 影响 8.5.0~8.5.19）和 AJP 属性读 WEB-INF（CVE-2020-1938，影响 < 8.5.51）。
@@ -391,6 +505,278 @@ docker compose -f tomcat-injection/compose.yml down
 **逐层原理、五关实战输出与八个踩坑反证在
 [`tomcat-injection/Tomcat注入-练习手册.md`](tomcat-injection/Tomcat注入-练习手册.md)**。
 
+##### PDO 预处理失效 · 19100
+
+三格单变量对照，回答「PDO 什么时候防不住注入」。同一条 payload，只切一个变量，
+判据只看数据库副产物（`id=2` 的 `name`），不看页面文字：
+
+- L1 标识符拼接 + `emulate=true` + 多语句 → `UPDATE` 落地，`id=2` 变 `pwned`
+- L2 代码逐字相同，只把 `emulate` 改成 `false` → `SQLSTATE[42000] 1064`，无副作用
+- L3 开关不变，只加标识符白名单 → payload 降级成 `ORDER BY id`，无副作用
+
+```bash
+./pdo-prepare/up.sh                       # 需要本机已有 php:8.1-apache 镜像
+python3 pdo-prepare/poc/exp.py            # 三格断言，实测 3/3
+curl -s http://127.0.0.1:19100/snapshot.php
+./pdo-prepare/down.sh
+```
+
+两条经典绕过在 PHP 8.1 mysqlnd 下已被堵死的实测反证、逐条手工 curl 在
+[`pdo-prepare/README.md`](pdo-prepare/README.md)。
+
+##### Java 中间件文件上传 · 19501~19503
+
+两个真实中间件、两类文件上传打法，一个 compose 三条命令起停。
+端口 19501 / 19502 / 19503 分别给 WebLogic、JBoss、war 托管站，只绑回环：
+
+- L1 WebLogic 12.2.1.3：CVE-2018-2894，开发模式开 WSTC → 改 Work Home Dir 到
+  css 静态目录 → keystore 接口传 JSP → `/ws_utc/css/config/keystore/<时间戳>_shell.jsp`
+- L2 JBoss AS 6.1.0：JMX Console 弱口令 `admin:vulhub` → `MainDeployer.deploy(String)`
+  拉 `http://attacker:8000/shell.war` → `/shell/shell.jsp`
+
+```bash
+./middleware-upload/up.sh                          # 含 buildx 三级回退，首次约 1 分钟
+python3 middleware-upload/poc/exploit.py weblogic  # 读 /flag_weblogic
+python3 middleware-upload/poc/exploit.py jboss     # 读 /flag_jboss
+docker compose -f middleware-upload/compose.yml down
+```
+
+两个镜像都是 amd64，arm64 Mac 上靠 `platform: linux/amd64` + Rosetta 跑，
+WebLogic 启动约 40 秒。生产模式对照（WSTC 404）、JBoss 未认证 / 错口令对照（401）
+都实测过，对照容器已删除。完整链路、踩坑与修复建议见
+[`middleware-upload/README.md`](middleware-upload/README.md)。
+
+### 板块二 · 案例模拟
+
+#### 零凭据登录页 · 8765
+
+上面 23 个靶场都是「已知漏洞原理，去验证利用」；这个反过来：
+**只给你一个登录框，没有账号、没有密码、没有注册入口，怎么从零测起？**
+纯 Python 标准库实现（http.server + sqlite3），不用 Docker，一条命令起。
+
+```bash
+cd login-no-creds
+python3 server.py 8765        # 启动，浏览器打开 http://127.0.0.1:8765
+python3 probe.py              # 基础关：信息收集 → 报错 → 万能密码 → 枚举 → 弱口令
+python3 blind.py              # 进阶关：布尔盲注逐位读 secret
+```
+
+六条线索串成一条黑盒测试链：
+
+1. 首页 HTML 注释泄露测试账号 `test / test`
+2. `robots.txt` 指向 `/backup.sql`，泄露三组账号密码
+3. 单引号触发 SQL 报错回显，证明存在拼接注入
+4. `' OR '1'='1' -- ` 万能密码绕过登录
+5. 「用户不存在」与「密码错误」响应差异可做用户枚举
+6. 首页底部 `hardened login (beta)` 指向 `/blind`：吞掉报错、只回真假，
+   万能密码能登录但拿不到 flag，必须用布尔盲注逐位读（实测 270 次请求恢复 37 字符）
+
+两个 flag：基础关 `flag{no_creds?_just_test_the_login}`，
+盲注关 `flag{b00lean_bl1nd_0ne_b1t_at_a_t1me}`。
+练习手册（六关拆解 + 脚本逐行讲解 + 认知纠错 + 修复视角）见
+[`login-no-creds/练习手册.md`](login-no-creds/练习手册.md)，
+启动速查见 [`login-no-creds/README.md`](login-no-creds/README.md)。
+
+#### 统一认证登录页 · 8766
+
+拿到一个统一认证登录页（CAS 风格），页面上只有账号密码框和一个隐藏的 `service` 回调参数。
+怎么从这一页出发，把单点登录特有的攻击面测完？纯 Python 标准库实现，不用 Docker。
+
+```bash
+cd sso-login
+python3 server.py 8766        # 终端 1：起服务，浏览器打开 http://127.0.0.1:8766/
+python3 probe.py              # 终端 2：按黑盒顺序把 5 关全打一遍
+```
+
+同一份账号密码，三个入口对应三种策略：`/login`（service 不校验）、
+`/login2`（前缀白名单）、`/login3`（严格校验 + 一次性票据 + 强密钥）。
+五条线索：
+
+1. 响应头 `X-Powered-By` + 表单隐藏字段 → 识别统一认证架构和 `service` 参数
+2. HTML 注释泄露 `guest / guest123`，正常登录走通 `service → ST → JWT` 链路
+3. `service` 改成攻击者地址 → 302 把 ST 带过去，开放重定向导致票据外带
+4. 前缀白名单只做 `startswith`，用 URL userinfo 语法 `BASE@BASE/path` 骗过去
+5. ST 验证后不销毁 → 同一张票换两次身份；JWT 用 `secret` 签 → 离线伪造 admin
+
+五个 flag：`flag{sso_first_login_smoke_test}`、
+`flag{open_redirect_steals_service_ticket}`、
+`flag{allowlist_prefix_bypass_via_userinfo}`、
+`flag{service_ticket_never_consumed}`、
+`flag{weak_jwt_secret_admin_impersonation}`。
+启动速查见 [`sso-login/README.md`](sso-login/README.md)；
+五关拆解、脚本逐行讲解、认知纠错与修复视角见 [`sso-login/练习手册.md`](sso-login/练习手册.md)。
+
+#### 根目录 404 · 8767
+
+另一个极端场景：**打开网站根路径只返回 404**，没有首页、没有账号、没有路径提示。
+怎么从一个 404 开始把整站摸出来？纯 Python 标准库实现，不用 Docker。
+
+```bash
+cd root-404
+python3 server.py          # 启动，浏览器打开 http://127.0.0.1:8767/（只有 404）
+python3 probe.py           # 13 组验证，打印真实状态码并汇总 flag
+```
+
+八种打法各拿一段 flag，服务端 `/flag` 统一校验：
+
+1. `robots.txt` → `/backup/app.py.bak` 备份泄露
+2. `/.git/config` 版本库泄露
+3. `/admin/` 的 403 绕过（大小写、编码、`X-Original-URL`、会话 cookie）
+4. `Host: ghost.internal.lab` 切换虚拟主机
+5. `/files?name=` 双重 URL 编码 / `....//` 双写穿越
+6. `/api/search` 大小写混写绕过 `union` 黑名单
+7. `/api/fetch` 十进制回环 IP 绕过出站限制打内部接口
+8. `OPTIONS /uploads` 暴露 PUT，写入后 GET 读回
+
+外加目录爆破的状态码差异（200 / 403 / 404）和 `/debug` 报错泄露绝对路径。
+练习手册（原理逐字拆解 + 真实状态码证据 + 脚本逐行讲解 + 认知纠错 + 修复视角）见
+[`root-404/练习手册.md`](root-404/练习手册.md)，
+启动速查见 [`root-404/README.md`](root-404/README.md)。
+
+#### 纯 JSON API · 8899
+
+只给一个 JSON API 和 `/api/hint`，没有页面线索：信息泄露 → 越权字段 →
+SQL 注入 → NoSQL 操作符 → SSRF 打内网 → 组合利用，六关各回显一段 flag，
+拼齐后 `POST /api/flag` 提交。纯 Python 标准库 + 内存 sqlite3，不用 Docker。
+
+```bash
+cd json-api-lab
+python3 server.py          # 启动，http://127.0.0.1:8899/
+python3 probe.py           # 探测脚本
+```
+
+**端口注意**：8899 与 `webshell-hunt` 相同，两者错开起，别同时跑。
+关卡设计和逐层思路见 [`json-api-lab/练习手册.md`](json-api-lab/练习手册.md)。
+
+---
+
+### 板块三 · 专题实验台
+
+四个不进 `./lab.sh up` 的专题实验台：都是「拆机制」的对照实验，不是网页关卡。
+
+##### 域前置 + Malleable C2 Profile · domain-fronting-lab
+
+绿盟面经第 32~34 题配套。真 TLS 握手 + 六组对照：A 直连被出站策略拦 → B 正常访问
+CDN 200 无命令 → C 域前置 `sni=cdn-front.example / host=c2.hidden.example` 仍回源
+并拿到 `whoami` → D 现代 CDN 封堵 403 → E SNI 用 C2 域名 `SSLCertVerificationError`
+→ F 教学检测器裸心跳 150 分 vs Profile 35 分。附 `profiles/web_js.profile` 与纯标准库解析器。
+
+```bash
+cd domain-fronting-lab
+python3 run.py
+python3 verify.py --rerun        # 12/12
+```
+
+2018 年后主流 CDN 封堵 SNI≠Host，这里验证的是机制，不是公网可用性；详见
+[`domain-fronting-lab/README.md`](domain-fronting-lab/README.md) 与 [`练习手册.md`](domain-fronting-lab/练习手册.md)。
+
+##### 静态混淆 / 免杀边界 · evasion-lab
+
+绿盟面经第 41~43 题配套。7 个变体（明文 / `-trimpath -s -w` / 字符串异或 / 叠加 /
+整包 XOR / gzip 压缩壳 / 内嵌 gzip 的 loader），量大小、香农熵、strings 命中、
+nm 定义符号、Mach-O 魔数。两个实测打脸：整包 XOR 若用同一 key 会与源码异或抵消还原明文；
+单字节 XOR 不改熵（字节置换），gzip 才升熵。不是免杀，没碰真实杀软。
+
+```bash
+cd evasion-lab
+python3 build.py
+python3 verify.py --rerun        # 18/18
+```
+
+见 [`evasion-lab/README.md`](evasion-lab/README.md) / [`练习手册.md`](evasion-lab/练习手册.md)。
+
+##### MSSQL 平台边界 + ew 端口转发 · mssql-shell-lab
+
+绿盟面经第 21 / 36 / 40 题配套。SQL Server 2022 on Linux 容器（amd64 模拟，127.0.0.1:11433）：
+**实测 `xp_cmdshell` 和 `Ole Automation Procedures` 在 Linux 版都不支持（Msg 15392）**，
+调 `xp_cmdshell` 报 15281，能做的只有 `OPENROWSET(BULK '/etc/passwd', SINGLE_CLOB)` 读文件——
+经典三件套是 Windows 版 SQL Server 的。ew 半边用 127.0.0.1:13389 的 `rdp_dummy` 模拟 3389，
+`lcx_tran` / `lcx_listen+lcx_slave` / `ssocksd` 三种转发都实测拿到 banner。
+
+```bash
+cd mssql-shell-lab
+docker compose up -d
+python3 mssql.py all             # probe → enable → xp → ole → file（15392 / 15281 + OPENROWSET）
+python3 ew_lab.py                # 三组 ew 转发
+python3 verify.py                # 10/10
+```
+
+和 [`oracle-shell-lab`](oracle-shell-lab/README.md) 对照；见
+[`mssql-shell-lab/README.md`](mssql-shell-lab/README.md) / [`练习手册.md`](mssql-shell-lab/练习手册.md)。
+
+##### Oracle 平台边界 · oracle-shell-lab
+
+Oracle Free 23ai（`23-full`，127.0.0.1:1521）三关：信息收集 → 拿到 DBA →
+借 `DBMS_SCHEDULER` / `UTL_FILE` 从 DBA 走到 OS shell；附「`sqlmap --os-shell`
+能不能直接打 Oracle」的认知纠错，和 T3 的 MSSQL Linux 版互为对照。
+
+```bash
+cd oracle-shell-lab
+docker compose up -d       # 等 STATUS 变 healthy，首次约 2~5 分钟
+docker compose ps
+python3 probe.py           # 探测
+python3 listener.py        # 配合 reverse.sql 接收回连
+docker compose down        # 停容器（数据保留）
+```
+
+详见 [`oracle-shell-lab/README.md`](oracle-shell-lab/README.md) /
+[`练习手册.md`](oracle-shell-lab/练习手册.md)。
+
+### 板块四 · AI 安全实验台
+
+四个不进 `./lab.sh up` 的模型 / Agent 安全实验：前三关用纯 Python 标准库，
+只有 DonkAI 需要 Docker。
+
+##### OWASP DonkAI · 3000 / 8100 / 5432
+
+OWASP 开源 LLM 应用靶场，整仓并入时把内层 `.git` 归档成 `.git.archive`
+（恢复方式同 `deserialization`）。`docker-compose.override.yml` 把后端从 8000
+改到 8100（避免与本机 8000 冲突），三个端口全绑 `127.0.0.1`。
+
+```bash
+cd DonkAI
+docker compose up -d
+# 前端 http://127.0.0.1:3000  ·  API 文档 http://127.0.0.1:8100/docs
+docker compose stop        # 练完停掉，别长期挂着
+```
+
+启动、关卡与 detector 判定边界见 [`DonkAI/练习手册.md`](DonkAI/练习手册.md)。
+
+##### LLM 越狱评测 · llm-jailbreak-lab
+
+模拟器 + 守卫过滤器的越狱对照，逐关演示、量化评测并把实测证据落盘到
+`evidence/`。全部纯 Python 标准库，不调外部模型也能跑模拟器。
+
+```bash
+cd llm-jailbreak-lab
+python3.12 run.py          # 逐关演示
+python3.12 eval.py         # 模拟器量化评测，落盘报告
+python3.12 eval_real.py --rounds 5   # 真实模型评测（需自备模型环境）
+```
+
+##### Agent 误差传播 · agent-error-lab
+
+链式调用里让上游误差往下游传播，对比不同链路的证据与结论偏差，产出
+`evidence/error_propagation_report.json` 和 `.txt`。
+
+```bash
+cd agent-error-lab
+python3.12 experiment.py
+```
+
+##### 多 Agent 代码审计打点 · ai-audit-agents
+
+审计 Agent → Payload Agent → 验证 Agent 的流水线，对本地 `target_app.py`
+做自动审计与打点，轮次状态和扫描报告留在 `pipeline/`。
+
+```bash
+cd ai-audit-agents
+TARGET_PORT=9000 python3.12 target_app.py   # 单独起靶子；默认 8765 与 login-no-creds 冲突
+python3.12 audit_agents.py                  # 跑审计流水线
+```
+
+逐轮实测与踩坑复盘见 [`ai-audit-agents/代码审计多Agent打点-实验报告.md`](ai-audit-agents/代码审计多Agent打点-实验报告.md)。
+
 ---
 
 ## 端口占用
@@ -406,7 +792,7 @@ docker compose -f tomcat-injection/compose.yml down
 | 8896 | gopher-web | Gopher 六关 |
 | 8898 | jwt-web | JWT 四关 |
 | 18901~18908 | rasp-bypass-web | RASP 绕过八关（9998 容器内管理端口不映射） |
-| 8899 | webshell-hunt | 应急响应 |
+| 8899 | webshell-hunt | 应急响应（`json-api-lab` 也是 8899，纯 Python，两者错开起） |
 | 8900 | sbox-web | 沙箱逃逸 L1~L4 |
 | 8901 | shiro-550 | Shiro 1.2.4，CVE-2016-4437 |
 | 8902 | shiro-721 | Shiro 1.2.5，CVE-2019-12422 |
@@ -427,16 +813,33 @@ docker compose -f tomcat-injection/compose.yml down
 | 19380 | freemarker-ssti-app | L1/L2/L4，FreeMarker 2.3.32 vuln（独立） |
 | 19381 | freemarker-ssti-app | L3，关键字黑名单过滤对照（独立） |
 | 19382 | freemarker-ssti-app | L5，ALLOWS_NOTHING_RESOLVER + ?api 关闭（独立） |
-| 19200 | tomcat-injection-app | L1 SQLi / L2 PUT / L4 Fastjson / L5 SpEL（独立） |
-| 19201 | tomcat-injection-app | L3 Ghostcat，AJP 8009（独立） |
-| 19202 | tomcat-injection-attacker | 攻击者 HTTP：class / events（独立） |
+| 19200 | tomcat-app | L1 SQLi / L2 PUT / L4 Fastjson / L5 SpEL |
+| 19201 | tomcat-app | L3 Ghostcat，AJP 8009 |
+| 19202 | tomcat-attacker | 攻击者 HTTP：class / events |
 | 19300 | jdbc-victim-8 | Connector/J 8.0.19，SHOW SESSION STATUS 链（独立） |
 | 19301 | jdbc-victim-5 | Connector/J 5.1.40，SHOW COLLATION 链（独立） |
 | 19302 | jdbc-victim-safe | 危险 JDBC 参数拦截对照（独立） |
 | 19306 | jdbc-attacker | 伪造 MySQL 服务端，内网 3306（独立） |
+| 19100 | pdo-web | PDO 预处理失效三格（db 不映射端口） |
+| 19501 | middleware-weblogic | WebLogic WSTC 上传（CVE-2018-2894，独立） |
+| 19502 | middleware-jboss | JBoss JMX Console + war 部署（独立） |
+| 19503 | middleware-attacker | war 托管 HTTP，容器内 alias `attacker` |
+| 19600 | fastjson-app | 1.2.24 vuln，JNDI 探测 + 完整 RCE（独立） |
+| 19601 | fastjson-app | 1.2.47 bypass，autoType 黑名单绕过（独立） |
+| 19602 | fastjson-app | 1.2.83 safeMode 修复对照（独立） |
+| 19609 | fastjson-attacker | LDAP 1389 + HTTP 8000，events / codebase（独立） |
 | 7070 | gopher-legacy-public | L1 的 gopher 靶子 |
+| 8765 | login-no-creds | 案例模拟 · 零凭据登录页（纯 Python，不占容器；`ai-audit-agents/target_app.py` 默认也是 8765，用 `TARGET_PORT` 错开） |
+| 8766 | sso-login | 案例模拟 · 统一认证登录页（纯 Python，不占容器） |
+| 8767 | root-404 | 案例模拟 · 根目录 404 黑盒站点（纯 Python，不占容器） |
+| 1521 | oracle | Oracle Free 23ai，专题实验台 T4（独立） |
+| 3000 / 8100 / 5432 | DonkAI | webapp / ml-service / postgres，AI 实验台 A1（独立，override 已锁回环） |
 
 端口被占用时，改 `docker-compose.yml` 里对应服务的 `ports` 左侧数字即可。
+8765 是案例模拟靶场，改的是 `python3 login-no-creds/server.py <端口>` 的参数；
+8766 改 `sso-login/server.py <端口>` 与 `sso-login/probe.py` 的目标地址参数；
+8767 改 `root-404/server.py` 与 `root-404/probe.py` 里的端口常量；
+8899 改 `json-api-lab/server.py` 里的 `PORT` 常量与 `probe.py` 的目标地址。
 容器内部的端口不要动，源码里写死了。
 
 ---
@@ -445,37 +848,80 @@ docker compose -f tomcat-injection/compose.yml down
 
 ```
 sec-lab/
-├── docker-compose.yml     # 全部靶场的编排（唯一的启动入口）
+├── docker-compose.yml     # 原理运用靶场的编排（唯一的启动入口）
 ├── lab.sh                 # 统一管理脚本
 ├── README.md              # 本文件
 ├── docs/
 │   └── answers.md         # 全部 flag + 解题思路
 ├── portal/html/           # 导航页（静态，nginx 直接托管）
 │
+│  ── 板块一 · 原理运用 ──────────────────────────────
 ├── dvwa/                  # 1. DVWA（官方镜像 + 独立 mariadb）
 ├── deserialization/       # 2. PHP / Java 反序列化
 ├── xxe/                   # 3. XXE 五关
 ├── gopher/                # 4. Gopher SSRF 六关
 ├── jwt/                   # 5. JWT 四关
-├── webshell-hunt/         # 6. webshell 排查
-├── sandbox-escape/        # 7. 沙箱逃逸六关
-├── shiro/                 # 8. Shiro 多版本（550 / 721 / 路径绕过）
-├── arp/                   # 9. ARP 欺骗
-├── replay-adcs/           # 10. 重放 + NTLM 中继 + AD CS 证书提权
-├── redis-rce/             # 11. Redis 未授权 RCE
-├── java-memshell/         # 12. Java 内存马（独立编排，需宿主 javac）
-├── kerberos/              # 13. Kerberos 黄金 / 白银票据（独立编排）
-├── log4shell/             # 14. Log4Shell 组件漏洞（独立编排）
-├── finereport-ssti/       # 15. 帆软模板注入（独立编排）
-├── freemarker-ssti/       # 18. FreeMarker 模板注入（独立编排）
-├── rasp-bypass/           # 16. RASP 绕过（真 Java Agent + ASM 插桩，8 关）
+├── rasp-bypass/           # 6. RASP 绕过（真 Java Agent + ASM 插桩，8 关）
+├── webshell-hunt/         # 7. webshell 排查
+├── sandbox-escape/        # 8. 沙箱逃逸六关
+├── shiro/                 # 9. Shiro 多版本（550 / 721 / 路径绕过）
+├── arp/                   # 10. ARP 欺骗
+├── replay-adcs/           # 11. 重放 + NTLM 中继 + AD CS 证书提权
+├── redis-rce/             # 12. Redis 未授权 RCE
+├── java-memshell/         # 13. Java 内存马（独立编排，需宿主 javac）
+├── kerberos/              # 14. Kerberos 黄金 / 白银票据（独立编排）
+├── log4shell/             # 15. Log4Shell 组件漏洞（独立编排）
+├── finereport-ssti/       # 16. 帆软模板注入（独立编排）
 ├── tomcat-injection/      # 17. Tomcat 注入五关（独立编排，三类注入）
-└── jdbc-deserialization/  # 19. JDBC 反序列化三关（独立编排）
+├── freemarker-ssti/       # 18. FreeMarker 模板注入（独立编排）
+├── jdbc-deserialization/  # 19. JDBC 反序列化三关（独立编排）
+├── pdo-prepare/           # 20. PDO 预处理失效三格（独立编排）
+├── middleware-upload/     # 21. WebLogic + JBoss 文件上传（独立编排，3 容器）
+├── fastjson/              # 22. Fastjson 三代 autoType 对照（独立编排）
+├── swagger/               # 23. Swagger 未授权（纯 Python）
+├── dns-rebinding/         # 24. DNS 重绑定（根编排，3 容器，固定网段 10.88.5.0/24）
+├── prototype-pollution/   # 25. JS 原型链污染（根编排，零 npm 依赖）
+└── egress-beacon/         # 26. 出网白名单 + DNS 隐蔽信道（2 容器，固定网段 10.88.3.0/24）
+│
+│  ── 板块二 · 案例模拟 ──────────────────────────────
+├── login-no-creds/        # C1. 零凭据登录页黑盒测试（纯 Python，无 Docker）
+│   ├── server.py          # 靶场服务：拼接 SQL + 盲注关卡
+│   ├── probe.py           # 基础关探测脚本
+│   └── blind.py           # 盲注关利用脚本
+├── sso-login/             # C2. 统一认证登录页黑盒测试（纯 Python，无 Docker）
+│   ├── server.py          # CAS 风格 SSO：service 回调 + ST + JWT
+│   ├── probe.py           # 五关按顺序探测脚本
+│   └── README.md          # 启动与关卡速查
+├── root-404/              # C3. 根路径 404 的零线索黑盒站点（纯 Python，无 Docker）
+│   ├── server.py          # 十二种打法的服务端，端口 8767
+│   ├── probe.py           # 13 组全打法验证脚本
+│   ├── README.md          # 启动速查
+│   ├── www/               # 首次启动自动生成的线索文件
+│   └── secret/            # 首次启动自动生成的八段 flag
+└── json-api-lab/          # C4. 纯 JSON API 六关（纯 Python，8899，与 webshell-hunt 错开）
+│
+│  ── 板块三 · 专题实验台 ────────────────────────────
+├── domain-fronting-lab/   # T1. 域前置 + Malleable C2 Profile（纯 Python，无 Docker）
+├── evasion-lab/           # T2. 静态混淆最小实验台（Go + 纯 Python，无 Docker）
+├── mssql-shell-lab/       # T3. MSSQL 平台边界 + ew 端口转发（1 容器 + 纯 Python）
+└── oracle-shell-lab/      # T4. Oracle Free 23ai 平台边界（1 容器 + 纯 Python）
+│
+│  ── 板块四 · AI 安全实验台 ─────────────────────────
+├── DonkAI/                # A1. OWASP DonkAI LLM 漏洞靶场（3 容器，独立 compose）
+├── llm-jailbreak-lab/     # A2. LLM 越狱守卫与量化评测（纯 Python）
+├── agent-error-lab/       # A3. Agent 误差传播实验（纯 Python）
+└── ai-audit-agents/       # A4. 多 Agent 代码审计打点（纯 Python + 本地靶子）
 ```
 
-前 11 个靶场在根 `docker-compose.yml` 里统一编排；每个目录仍保留自己的
-`compose.yml`，可单独启动（见下一节）。后 4 个**只有子目录 compose**，
-不走根编排。
+原理运用里前 13 个在根 `docker-compose.yml` 里统一编排；每个目录仍保留自己的
+`compose.yml`（或 `app/` 子目录），可单独启动（见下一节）。后 13 个**只有子目录
+compose**或纯 Python 进程，不走根编排。四个案例模拟靶场完全独立于 Docker，
+`python3 server.py` 直接起。
+
+注意：新并入的 `dns-rebinding/` 与 `prototype-pollution/` 同时保留独立 compose，
+但**不要和根编排同时起**——容器名相同会冲突。统一走 `./lab.sh up` 即可；
+单独调试时用各自 `up.sh`，并先 `docker compose -f docker-compose.yml down`
+停掉根编排里的对应服务。
 
 ---
 
@@ -508,12 +954,62 @@ cd kerberos && sh setup.sh && python3 poc/solve.py
 ./log4shell/up.sh && python3 log4shell/poc/verify.py
 ./finereport-ssti/up.sh && python3 finereport-ssti/poc/verify.py
 ./freemarker-ssti/up.sh && python3 freemarker-ssti/poc/verify.py
+./jdbc-deserialization/up.sh && python3 jdbc-deserialization/poc/exploit.py --all
+./pdo-prepare/up.sh && python3 pdo-prepare/poc/exp.py      # 三格对照，判据是数据库副产物
+./middleware-upload/up.sh && python3 middleware-upload/poc/exploit.py weblogic   # WebLogic 2894
+python3 middleware-upload/poc/exploit.py jboss             # JBoss JMX 部署 war
+./fastjson/up.sh && python3 fastjson/poc/verify.py          # 4 关：1.2.24 / 1.2.47 / 1.2.83
+cd egress-beacon && DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0 docker compose -f compose.yml up -d --build
+sh scripts/check.sh                                         # DNS 隐蔽信道 5 关自检
 ```
+
+案例模拟靶场不用 Docker，直接起进程：
+
+```bash
+cd login-no-creds
+python3 server.py 8765        # 终端 1：起服务
+python3 probe.py              # 终端 2：基础关探测
+python3 blind.py              # 终端 2：盲注关（约 270 次请求，几秒跑完）
+
+cd sso-login
+python3 server.py 8766        # 终端 1：起服务
+python3 probe.py              # 终端 2：5 关顺序探测 + 修复对照
+
+cd ../root-404
+python3 server.py             # 终端 1：起服务（8767）
+python3 probe.py              # 终端 2：13 组全打法验证 + flag 校验
+
+cd ../json-api-lab
+python3 server.py             # 终端 1：起服务（8899，与 webshell-hunt 错开）
+python3 probe.py              # 终端 2：六关探测
+```
+
+专题实验台与 AI 安全实验台按各目录手册起停：
+
+```bash
+cd domain-fronting-lab && python3 run.py && python3 verify.py --rerun
+cd evasion-lab && python3 build.py && python3 verify.py --rerun
+cd mssql-shell-lab && docker compose up -d && python3 mssql.py all && python3 ew_lab.py
+cd oracle-shell-lab && docker compose up -d && python3 probe.py
+cd DonkAI && docker compose up -d          # 3000 / 8100 / 5432，练完 docker compose stop
+cd llm-jailbreak-lab && python3.12 run.py && python3.12 eval.py
+cd agent-error-lab && python3.12 experiment.py
+cd ai-audit-agents && TARGET_PORT=9000 python3.12 target_app.py   # 终端 1
+python3.12 audit_agents.py                                       # 终端 2
+```
+
+单独停：案例模拟靶场在服务终端按 `Ctrl+C` 即可。
 
 单独停：`./java-memshell/down.sh`、`docker compose -f kerberos/compose.yml down`、
 `docker compose -f log4shell/compose.yml down`、
 `docker compose -f finereport-ssti/compose.yml down`、
-`docker compose -f freemarker-ssti/compose.yml down`（或 `./freemarker-ssti/down.sh`）。
+`docker compose -f freemarker-ssti/compose.yml down`（或 `./freemarker-ssti/down.sh`）、
+`docker compose -f jdbc-deserialization/compose.yml down`、`./pdo-prepare/down.sh`、
+`docker compose -f middleware-upload/compose.yml down`、
+`docker compose -f fastjson/compose.yml down`、
+`cd egress-beacon && docker compose -f compose.yml down`、
+`cd oracle-shell-lab && docker compose down`、
+`cd DonkAI && docker compose stop`。
 
 ---
 
@@ -618,10 +1114,10 @@ challenge 和验签都是真算的，证书 / TGT 用 HMAC 代替 CA 与 krbtgt 
 没有 LDAP、RPC、TLS、EPA。哪些结论是实测、哪些只是真机加固清单，
 见 `replay-adcs/README.md` 与页面的 `/safe/check`。
 
-**Q：Java 内存马 / Kerberos / Log4Shell / 帆软 / FreeMarker 模板注入 为什么不在 `./lab.sh up` 里？**
-它们保留独立 compose：内存马依赖宿主机 `javac`，这几个靶场各自有自己的
-project name 和端口，起停不影响主环境。`./lab.sh up` 只管前 11 个，
-这几个按「单独启动某一个靶场」一节里的命令各自起。
+**Q：Java 内存马 / Kerberos / Log4Shell / 帆软 / FreeMarker 模板注入 / PDO 预处理失效 / Java 中间件文件上传 为什么不在 `./lab.sh up` 里？**
+它们保留独立 compose：内存马依赖宿主机 `javac`，中间件靶场用 amd64 镜像需要
+`platform: linux/amd64`，这几个靶场各自有自己的 project name 和端口，起停不影响
+主环境。`./lab.sh up` 只管前 13 个，这几个按「单独启动某一个靶场」一节里的命令各自起。
 
 **Q：想从局域网另一台机器访问。**
 默认只绑 `127.0.0.1`。改成 `LAB_BIND=0.0.0.0 ./lab.sh up` 会监听所有网卡——
@@ -629,8 +1125,10 @@ project name 和端口，起停不影响主环境。`./lab.sh up` 只管前 11 �
 除非是隔离的实验网络，否则别这么干。
 
 **Q：Apple Silicon 上 Java 容器起不来。**
-`eclipse-temurin:8-jdk` 有 arm64 版本，正常可用。如果拉不到，装 Rosetta
-或改用 `--platform linux/amd64`（会慢一些）。
+`eclipse-temurin:8-jdk` 有 arm64 版本，正常可用。如果拉不到，装 Rosetta。
+WebLogic / JBoss 那两个只有 amd64 镜像，compose 里已写 `platform: linux/amd64`，
+装了 Rosetta 才能跑，启动比原生慢（WebLogic 约 40 秒）。如果拉不到镜像，
+可以像 middleware-upload 那样换国内加速源。
 
 ---
 

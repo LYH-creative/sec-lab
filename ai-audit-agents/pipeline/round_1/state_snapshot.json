@@ -1,0 +1,34 @@
+{
+  "agent": "state_snapshot",
+  "round": 1,
+  "timestamp": "2026-12-08T09:24:05.324664+00:00",
+  "data": {
+    "seen_payloads": [
+      "74ebe482de006c9d",
+      "76ffce095e0c09da",
+      "a9e8c50708fa5afa",
+      "3724895ea3db7d63",
+      "c9ff7767f9a39de2",
+      "e8d5409c23daf1f5",
+      "d8ec34cf6e14e9ac",
+      "747976ffab566f8d",
+      "f5b247b58d737398",
+      "2cdec8437f9ef884",
+      "8d85f7597759917d",
+      "4c31f49639508953",
+      "364410970e290657",
+      "dc64c0f25eef556a",
+      "89b81982049f6819",
+      "48efaf3a61293de3",
+      "7a69dbe1948531f2",
+      "08b5e53fef5fe243",
+      "f51f14326177a0f7"
+    ],
+    "confirmed": [
+      "command_injection_ping_handler",
+      "path_traversal_read_handler",
+      "sql_injection_user_handler"
+    ],
+    "rounds_run": 1
+  }
+}

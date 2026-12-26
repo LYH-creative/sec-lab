@@ -1,0 +1,73 @@
+# =============================================================================
+#  Fastjson 反序列化靶场（1.2.24 / 1.2.47 / 1.2.83 三代对照）
+# =============================================================================
+#
+#  起：  ./fastjson/up.sh
+#    或  docker compose -f fastjson/compose.yml up -d --build
+#  铺：  ./fastjson/setup.sh
+#  停：  docker compose -f fastjson/compose.yml down
+#
+#  独立 project name + 独立网络，和根目录 lab.sh / 其余 10 个独立靶场
+#  完全隔离。端口只绑 127.0.0.1 —— 这里的 1.2.24 和 1.2.47 是真能 RCE。
+#
+#  四个端口的差别只在 classpath 里的 fastjson 版本和 JVM 开关：
+#    19600  1.2.24 + trustURLCodebase=true   L1 JNDI 探测 / L2 完整 RCE
+#    19601  1.2.47 + trustURLCodebase=true   L3 autoType 黑名单绕过
+#    19602  1.2.83 + safeMode=true           L4 修复对照（打不通）
+#    19609  attacker：LDAP 1389（容器内）+ HTTP 8000（映射出来）
+#
+#  为什么 1.2.47 也要开 trustURLCodebase：
+#  这一关考的是"绕过黑名名单把类送进反序列化器"，不是 JDK 加固。
+#  统一开同一个开关，L3 和 L1/L2 唯一的变量就只剩 fastjson 版本本身。
+# =============================================================================
+
+name: sec-lab-fastjson
+
+services:
+
+  # 被攻击的应用：一个容器三个 JVM，区别只在 fastjson jar 和 JVM 参数
+  fastjson-app:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    container_name: fastjson-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19600:19600"     # 1.2.24  vuln
+      - "127.0.0.1:19601:19601"     # 1.2.47  bypass
+      - "127.0.0.1:19602:19602"     # 1.2.83  safeMode
+    volumes:
+      - ./flags/l2.flag:/flag_l2:ro
+      - ./flags/l3.flag:/flag_l3:ro
+    networks:
+      - fjson-net
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # 攻击者侧：LDAP 1389（不映射到宿主）+ HTTP 8000（codebase / 事件收集）
+  fastjson-attacker:
+    build:
+      context: .
+      dockerfile: attacker/Dockerfile
+    container_name: fastjson-attacker
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19609:8000"
+    networks:
+      fjson-net:
+        aliases:
+          - attacker        # payload 里写死 ldap://attacker:1389，靠这个解析
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  fjson-net:
+    driver: bridge
+    # 这台机器上 Docker 默认的 172.17~172.31 地址池已被十几个靶场占满，
+    # 不固定 subnet 会报 "all predefined address pools have been fully subnetted"。
+    # 和其他独立靶场一样手动指定，10.88.4.0/24 目前空闲。
+    ipam:
+      config:
+        - subnet: 10.88.4.0/24

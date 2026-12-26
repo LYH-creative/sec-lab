@@ -26,6 +26,8 @@ xxe/src/uploads/*
 # 当成 submodule 跳过（那样 clone 下来目录会是空的）。
 # 想恢复独立仓库：mv deserialization/.git.archive deserialization/.git
 deserialization/.git.archive/
+# DonkAI 是 OWASP 开源靶场（自带独立仓库），同样归档 .git 作为普通目录并入
+DonkAI/.git.archive/
 
 # ---- Python ----
 __pycache__/

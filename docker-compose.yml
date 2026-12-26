@@ -641,6 +641,235 @@ services:
     networks:
       - redis-rce-net
 
+  # ===========================================================================
+  #  12b. PDO 预处理失效 —— 三格单变量对照，证明「只切开关」不等于安全
+  #       src/common.php 写死 mysql:host=db，所以 db 服务必须带 db 别名。
+  #       数据库不映射宿主机，只在 pdo-net 内可达。
+  # ===========================================================================
+  pdo-web:
+    build: ./pdo-prepare
+    image: pdo-lab-web:8.1
+    container_name: pdo-lab-web
+    <<: *default-restart
+    ports:
+      - "${LAB_BIND:-127.0.0.1}:19100:80"
+    volumes:
+      - ./pdo-prepare/src:/var/www/html
+    depends_on:
+      pdo-db:
+        condition: service_healthy
+    logging: *default-logging
+    networks:
+      - pdo-net
+
+  pdo-db:
+    image: mariadb:11.4
+    container_name: pdo-lab-db
+    <<: *default-restart
+    environment:
+      MARIADB_ROOT_PASSWORD: root123
+      MARIADB_DATABASE: pdolab
+    volumes:
+      - ./pdo-prepare/db/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -proot123 --silent"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    logging: *default-logging
+    networks:
+      pdo-net:
+        aliases:
+          - db
+
+  # ===========================================================================
+  #  12c. Tomcat 注入 —— L1 SQLi / L2 PUT shell / L3 Ghostcat / L4 Fastjson / L5 SpEL
+  #       两个写死的主机名：SqliServlet.java 用 jdbc:mysql://db:3306/injection，
+  #       fastjson payload 用 ldap://attacker:1389/L4，都得靠 alias 保留原名。
+  # ===========================================================================
+  tomcat-app:
+    build:
+      context: ./tomcat-injection
+      dockerfile: tomcat/Dockerfile
+    image: sec-lab/tomcat-injection:1.0
+    container_name: tomcat-injection-app
+    <<: *default-restart
+    ports:
+      - "${LAB_BIND:-127.0.0.1}:19200:8080"
+      - "${LAB_BIND:-127.0.0.1}:19201:8009"
+    environment:
+      - CATALINA_OPTS=-Dcom.sun.jndi.ldap.object.trustURLCodebase=true -Djava.net.preferIPv4Stack=true
+    volumes:
+      - ./tomcat-injection/flags/l1.flag:/flag_l1:ro
+      - ./tomcat-injection/flags/l2.flag:/flag_l2:ro
+      - ./tomcat-injection/flags/l4.flag:/flag_l4:ro
+      - ./tomcat-injection/flags/l5.flag:/flag_l5:ro
+    depends_on:
+      tomcat-db:
+        condition: service_healthy
+    logging: *default-logging
+    networks:
+      - tomcat-inj-net
+
+  tomcat-db:
+    image: mysql:8.0
+    container_name: tomcat-injection-db
+    <<: *default-restart
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: injection
+      MYSQL_USER: lab
+      MYSQL_PASSWORD: lab123
+    volumes:
+      - tomcat-db-data:/var/lib/mysql
+      - ./tomcat-injection/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot123 --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *default-logging
+    networks:
+      tomcat-inj-net:
+        aliases:
+          - db
+
+  tomcat-attacker:
+    build: ./tomcat-injection/attacker
+    image: sec-lab/tomcat-injection-attacker:1.0
+    container_name: tomcat-injection-attacker
+    <<: *default-restart
+    ports:
+      - "${LAB_BIND:-127.0.0.1}:19202:8000"
+    logging: *default-logging
+    networks:
+      tomcat-inj-net:
+        aliases:
+          - attacker
+
+  # ===========================================================================
+  #  13. 隧道靶场 —— 三机双网。attacker 只在 front-net，物理上到不了 internal。
+  #      PoC 用 hostname（attacker / pivot / internal）寻址，三个名字都要保留。
+  #      L5 用 raw socket、L7 用 tun 建 dns0 隧道，cap_add 和 devices 不能省。
+  # ===========================================================================
+  tunnel-attacker:
+    build: ./tunnel-lab/attacker
+    image: sec-lab/tunnel-attacker:1.2
+    container_name: tunnel-attacker
+    hostname: attacker
+    <<: *default-restart
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    logging: *default-logging
+    networks:
+      - tunnel-front-net
+
+  tunnel-pivot:
+    build: ./tunnel-lab/pivot
+    image: sec-lab/tunnel-pivot:1.2
+    container_name: tunnel-pivot
+    hostname: pivot
+    <<: *default-restart
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    logging: *default-logging
+    networks:
+      - tunnel-front-net
+      - tunnel-back-net
+
+  tunnel-internal:
+    build: ./tunnel-lab/internal
+    image: sec-lab/tunnel-internal:1.2
+    container_name: tunnel-internal
+    hostname: internal
+    <<: *default-restart
+    volumes:
+      - ./tunnel-lab/flags:/flags:ro
+    logging: *default-logging
+    networks:
+      - tunnel-back-net
+
+  # ===========================================================================
+  #  14. DNS 重绑定 —— 恶意权威 DNS + SSRF 守卫 + 内网服务
+  #      victim 的 resolv.conf 必须指向 dns（10.88.5.53）：两次解析之间
+  #      A 记录从公网切到内网，就是重绑定的全部秘密。
+  #      dns_server.py 里 INTERNAL_IP 写死 10.88.5.20，网段不能改。
+  #      PoC 从宿主走 19500 / 19553udp / 19581，端口映射保持和独立版一致。
+  # ===========================================================================
+  dns-rebind-dns:
+    build: ./dns-rebinding/dns
+    image: sec-lab/dns-rebind-dns:1.0
+    container_name: dns-rebind-dns
+    hostname: dns
+    <<: *default-restart
+    ports:
+      - "${LAB_BIND:-127.0.0.1}:19553:53/udp"
+      - "${LAB_BIND:-127.0.0.1}:19581:19581/tcp"
+    logging: *default-logging
+    networks:
+      dns-rebind-net:
+        ipv4_address: 10.88.5.53
+
+  dns-rebind-victim:
+    build: ./dns-rebinding/victim
+    image: sec-lab/dns-rebind-victim:1.0
+    container_name: dns-rebind-victim
+    hostname: victim
+    <<: *default-restart
+    dns:
+      - 10.88.5.53
+    depends_on:
+      - dns-rebind-dns
+      - dns-rebind-internal
+    ports:
+      - "${LAB_BIND:-127.0.0.1}:19500:19500/tcp"
+    volumes:
+      - ./dns-rebinding/flags:/flags:ro
+    logging: *default-logging
+    networks:
+      dns-rebind-net:
+        ipv4_address: 10.88.5.10
+
+  # L4 的靶子：不映射端口，只能通过重绑定后的内网 IP 摸到
+  dns-rebind-internal:
+    image: sec-lab/dns-rebind-victim:1.0
+    pull_policy: never
+    container_name: dns-rebind-internal
+    hostname: internal
+    <<: *default-restart
+    command: ["python3", "/app/internal.py"]
+    volumes:
+      - ./dns-rebinding/flags:/flags:ro
+    logging: *default-logging
+    networks:
+      dns-rebind-net:
+        ipv4_address: 10.88.5.20
+
+  # ===========================================================================
+  #  15. JS 原型链污染 —— 手写递归 merge，三个版本并排对照
+  #      零 npm 依赖单容器。独立时期的网段 10.88.6.0/24 保留，避免和
+  #      宿主地址池里其他项目重叠；PoC 走 19510。
+  # ===========================================================================
+  prototype-pollution:
+    build: ./prototype-pollution/app
+    image: sec-lab/prototype-pollution:1.0
+    container_name: prototype-pollution-app
+    hostname: app
+    <<: *default-restart
+    ports:
+      - "${LAB_BIND:-127.0.0.1}:19510:3000/tcp"
+    volumes:
+      - ./prototype-pollution/flags:/flags:ro
+    logging: *default-logging
+    networks:
+      - pp-net
+
 # =============================================================================
 #  网络：一个靶场一个，互不可见
 # =============================================================================
@@ -675,6 +904,40 @@ networks:
       config:
         # 固定网段：arp/scripts 里所有 IP 都写死了，不能靠 Docker 随机分配
         - subnet: 172.28.0.0/24
+  pdo-net:
+    driver: bridge
+    ipam:
+      config:
+        # 独立时期的网段，保留以免和宿主地址池里的其他项目重叠
+        - subnet: 10.200.0.0/16
+  tomcat-inj-net:
+    driver: bridge
+  tunnel-front-net:
+    driver: bridge
+    ipam:
+      config:
+        # tunnel-lab/scripts 里按这两个网段算 IP，不能改
+        - subnet: 10.88.1.0/24
+  tunnel-back-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.88.2.0/24
+  dns-rebind-net:
+    driver: bridge
+    ipam:
+      config:
+        # dns_server.py 的 INTERNAL_IP=10.88.5.20、上面三个容器的 IP 都写死，
+        # 网段不能改；1~4 被 tunnel/egress 占用，5.0 实测空闲。
+        - subnet: 10.88.5.0/24
+  pp-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.88.6.0/24
 
 volumes:
   dvwa-db-data:
+  # 显式复用独立项目时期的卷名，避免集成后 MySQL 数据「看起来丢了」
+  tomcat-db-data:
+    name: sec-lab-tomcat-injection_db-data

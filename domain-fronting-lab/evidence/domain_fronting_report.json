@@ -1,0 +1,259 @@
+{
+  "meta": {
+    "generated_at": "2026-12-24T13:56:03",
+    "python_version": "3.12.13",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "seed": 42,
+    "dns_map_note": "本地以固定映射模拟 DNS 解析，不查询公网 DNS",
+    "egress_note": "出站白名单由客户端策略函数模拟，非 iptables 实装",
+    "allowed_egress": [
+      "127.0.0.1:9443"
+    ],
+    "profile": {
+      "sleeptime_ms": 45000,
+      "jitter_percent": 20,
+      "useragent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      "http_get_uri": "/jquery-3.3.1.min.js",
+      "http_get_client_headers": [
+        [
+          "Accept",
+          "application/javascript, */*; q=0.01"
+        ],
+        [
+          "Accept-Language",
+          "en-US,en;q=0.9"
+        ],
+        [
+          "Referer",
+          "https://cdn-front.example/"
+        ]
+      ],
+      "http_get_metadata": {
+        "encoding": "base64url",
+        "location": "header",
+        "name": "Cookie"
+      },
+      "http_get_server_headers": [
+        [
+          "Content-Type",
+          "application/javascript; charset=utf-8"
+        ]
+      ],
+      "http_get_server_output": {
+        "encoding": "base64",
+        "prepend": "/* ",
+        "append": " */"
+      },
+      "http_post_uri": "/analytics/collect",
+      "http_post_output": {
+        "encoding": "base64url",
+        "location": "parameter",
+        "name": "v"
+      }
+    }
+  },
+  "cases": {
+    "A_direct_c2": {
+      "dns": "c2.hidden.example -> 127.0.0.1",
+      "sni": null,
+      "http_host": "c2.hidden.example",
+      "allowed_by_egress": false,
+      "outcome": "blocked_by_egress_policy",
+      "c2_command_received": null
+    },
+    "B_normal_front": {
+      "dns": "cdn-front.example -> 127.0.0.1",
+      "sni": "cdn-front.example",
+      "http_host": "cdn-front.example",
+      "status": 200,
+      "response_excerpt": "/*! jQuery v3.3.1 | (c) OpenJS Foundation */\n",
+      "c2_command_received": null,
+      "note": "SNI 与 Host 一致，边缘按静态前端响应，未命中 C2 回源路由"
+    },
+    "C_domain_fronting": {
+      "dns": "cdn-front.example -> 127.0.0.1",
+      "sni": "cdn-front.example",
+      "http_host": "c2.hidden.example",
+      "three_fields_separated": true,
+      "status": 200,
+      "response_body": "/* d2hvYW1p */",
+      "c2_command_received": "whoami",
+      "post_status": 200,
+      "post_body": "v=dWlkPTAocm9vdCkgZ2lkPTAocm9vdCk",
+      "origin_log": [
+        {
+          "kind": "checkin",
+          "host": "c2.hidden.example",
+          "path": "/jquery-3.3.1.min.js",
+          "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "referer": "https://cdn-front.example/",
+          "metadata_encoded": "YmVhY29uLWlkLTAwMQ",
+          "metadata_decoded": "beacon-id-001"
+        },
+        {
+          "kind": "result",
+          "host": "c2.hidden.example",
+          "path": "/analytics/collect",
+          "body": "v=dWlkPTAocm9vdCkgZ2lkPTAocm9vdCk"
+        }
+      ]
+    },
+    "E_sni_c2_cert_fail": {
+      "sni": "c2.hidden.example",
+      "http_host": "c2.hidden.example",
+      "outcome": "tls_cert_verification_failed",
+      "error_type": "SSLCertVerificationError",
+      "error_message": "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'c2.hidden.example'. (_ssl.c:1010)"
+    },
+    "D_modern_cdn_block": {
+      "sni": "cdn-front.example",
+      "http_host": "c2.hidden.example",
+      "status": 403,
+      "response_excerpt": "{\"error\":\"sni host mismatch blocked\"}",
+      "c2_command_received": null,
+      "note": "模拟 2018 年后 CDN 拒绝 SNI 与 Host 不一致的请求"
+    },
+    "F_profile_disguise": {
+      "bare_heartbeat": {
+        "request": {
+          "path": "/beacon?id=1",
+          "user_agent": "python-urllib/3.12",
+          "referer": "",
+          "plaintext_metadata": true,
+          "encoded_metadata": false,
+          "jitter_percent": 0,
+          "wrapped_response": false
+        },
+        "detector": {
+          "score": 150,
+          "alert": true,
+          "hits": [
+            {
+              "rule": "suspicious_path",
+              "points": 40
+            },
+            {
+              "rule": "non_browser_ua",
+              "points": 30
+            },
+            {
+              "rule": "no_referer",
+              "points": 15
+            },
+            {
+              "rule": "plaintext_metadata",
+              "points": 20
+            },
+            {
+              "rule": "fixed_interval",
+              "points": 20
+            },
+            {
+              "rule": "unwrapped_response",
+              "points": 25
+            }
+          ]
+        }
+      },
+      "profile_heartbeat": {
+        "request": {
+          "path": "/jquery-3.3.1.min.js",
+          "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "referer": "https://cdn-front.example/",
+          "plaintext_metadata": false,
+          "encoded_metadata": true,
+          "jitter_percent": 20,
+          "wrapped_response": true
+        },
+        "uri": "/jquery-3.3.1.min.js",
+        "headers": {
+          "Accept": "application/javascript, */*; q=0.01",
+          "Accept-Language": "en-US,en;q=0.9",
+          "Referer": "https://cdn-front.example/",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "Cookie": "YmVhY29uLWlkLTAwMQ"
+        },
+        "server_output": "/* d2hvYW1p */",
+        "detector": {
+          "score": 35,
+          "alert": false,
+          "hits": [
+            {
+              "rule": "non_browser_ua",
+              "points": 30
+            },
+            {
+              "rule": "encoded_metadata",
+              "points": 5
+            }
+          ]
+        }
+      },
+      "jitter_distribution_ms": {
+        "samples": 1000,
+        "min": 36007,
+        "max": 53998,
+        "mean": 45226.1,
+        "theoretical_min": 36000,
+        "theoretical_max": 54000
+      },
+      "detector_note": "教学简化模型，阈值 60；只用于对比特征明显度，不代表真实 NDR 检出率"
+    }
+  },
+  "edge_log": [
+    {
+      "phase": "C_open_front",
+      "entries": [
+        {
+          "sni": "cdn-front.example",
+          "host": "cdn-front.example",
+          "path": "/jquery-3.3.1.min.js",
+          "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "referer": "https://cdn-front.example/",
+          "cookie": "YmVhY29uLWlkLTAwMQ",
+          "action": "serve_static_front",
+          "status": 200
+        },
+        {
+          "sni": "cdn-front.example",
+          "host": "c2.hidden.example",
+          "path": "/jquery-3.3.1.min.js",
+          "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "referer": "https://cdn-front.example/",
+          "cookie": "YmVhY29uLWlkLTAwMQ",
+          "action": "forward_to_c2",
+          "status": 200,
+          "forwarded_to": "127.0.0.1:9101",
+          "response_body": "/* d2hvYW1p */"
+        },
+        {
+          "sni": "cdn-front.example",
+          "host": "c2.hidden.example",
+          "path": "/analytics/collect",
+          "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "referer": "",
+          "cookie": "",
+          "action": "forward_to_c2",
+          "status": 200,
+          "forwarded_to": "127.0.0.1:9101",
+          "response_body": "/* QUNL */"
+        }
+      ]
+    },
+    {
+      "phase": "D_reject_mismatch",
+      "entries": [
+        {
+          "sni": "cdn-front.example",
+          "host": "c2.hidden.example",
+          "path": "/jquery-3.3.1.min.js",
+          "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "referer": "https://cdn-front.example/",
+          "cookie": "YmVhY29uLWlkLTAwMQ",
+          "action": "block_sni_host_mismatch",
+          "status": 403
+        }
+      ]
+    }
+  ]
+}

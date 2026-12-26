@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /backup/
+Disallow: /.git/
+Disallow: /internal/
+Disallow: /console/
+Disallow: /admin/
+
+# build snapshot: /backup/app.py.bak
+# virtual host: ghost.internal.lab

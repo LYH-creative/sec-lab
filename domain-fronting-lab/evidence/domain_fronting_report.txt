@@ -1,0 +1,15 @@
+域前置 + Malleable C2 Profile 对照实验
+时间: 2026-12-24T13:56:03 | Python: 3.12.13 | macOS-26.6.2-arm64-arm-64bit | seed=42
+
+A 直连 C2        : blocked_by_egress_policy
+B 正常访问 CDN   : status=200, 未拿到 C2 命令
+C 域前置         : status=200, SNI=cdn-front.example, Host=c2.hidden.example, 命令=whoami, POST=200
+D 现代 CDN 封堵  : status=403, {"error":"sni host mismatch blocked"}
+E SNI 用 C2 域名 : tls_cert_verification_failed (SSLCertVerificationError)
+
+F 流量伪装对照（教学简化检测器，阈值 60）:
+  裸心跳     : 150 分, alert=True
+  Profile心跳: 35 分, alert=False
+  jitter 实测: 36007~53998 ms (理论 36000~54000 ms, 均值 45226.1)
+
+边界: 本地验证 SNI/Host/回源分离机制；不证明公网 CDN 仍可用域前置；检测器为教学模型。

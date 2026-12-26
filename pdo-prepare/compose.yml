@@ -1,0 +1,39 @@
+name: sec-lab-pdo-prepare
+
+services:
+  # 唯一对外入口：三个关卡页面 + 快照/重置接口都在这里
+  web:
+    build: .
+    image: pdo-lab-web:8.1
+    container_name: pdo-lab-web
+    ports:
+      - "127.0.0.1:19100:80"
+    volumes:
+      - ./src:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 数据库不映射端口：只有 web 容器能连，宿主机够不到
+  db:
+    image: mariadb:11.4
+    container_name: pdo-lab-db
+    environment:
+      MARIADB_ROOT_PASSWORD: root123
+      MARIADB_DATABASE: pdolab
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -proot123 --silent"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+# 本机 compose 项目多，Docker 默认地址池已经分完；显式占一个空闲段。
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.200.0.0/16

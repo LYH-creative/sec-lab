@@ -1,0 +1,20 @@
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:5432:5432"
+
+  ml-service:
+    ports: !override
+      - "127.0.0.1:8100:8000"
+
+  webapp:
+    ports: !override
+      - "127.0.0.1:3000:3000"
+    environment:
+      REACT_APP_API_URL: http://127.0.0.1:8100
+
+networks:
+  donk-ai-network:
+    ipam:
+      config:
+        - subnet: 10.90.7.0/24

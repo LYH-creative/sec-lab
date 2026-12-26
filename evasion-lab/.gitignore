@@ -1,0 +1,4 @@
+# 编译产物（build.py 可重建）
+build/
+loader/payload_gz.bin
+loader/payload_xored.bin

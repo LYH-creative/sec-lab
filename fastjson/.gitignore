@@ -1,0 +1,6 @@
+# 编译产物 / Python 缓存 / 本地临时文件
+__pycache__/
+*.pyc
+*.class
+.DS_Store
+*.log

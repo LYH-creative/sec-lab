@@ -1,0 +1,4 @@
+# 数据卷用 Docker named volume，不落本地目录；若改成 bind mount 请忽略 oradata/
+oradata/
+.env
+*.log

@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "generated_at": "2026-12-25T14:10:40",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.13",
+    "container": "mssql-shell-lab",
+    "container_status": "running healthy",
+    "image": "mcr.microsoft.com/mssql/server:2022-latest (linux/amd64)",
+    "sa_password": "Lab@Passw0rd!2026"
+  },
+  "steps": [
+    {
+      "step": "probe",
+      "file": "sql/00_probe.sql",
+      "returncode": 0,
+      "output": "version\n-------\nMicrosoft SQL Server 2022 (RTM-CU28-GDR) (KB5133578) - 16.0.4335.5 (X64) \n\tDec  2 2026 22:26:39 \n\tCopyright (C) 2022 Microsoft Corporation\n\tDeveloper Edition (64-bit) on Linux (Ubuntu 22.04.5 LTS) <X64>\n\n(1 rows affected)\nlogin_name|is_sysadmin\n----------|-----------\nsa|1\n\n(1 rows affected)\nname\n----\nmaster\ntempdb\nmodel\nmsdb\n\n(4 rows affected)\nname|minimum|maximum|config_value|run_value\n----|-------|-------|------------|---------\nshow advanced options|0|1|1|1\nname|minimum|maximum|config_value|run_value\n----|-------|-------|------------|---------\nxp_cmdshell|0|1|0|0"
+    },
+    {
+      "step": "enable",
+      "file": "sql/01_enable_xp_cmdshell.sql",
+      "returncode": 0,
+      "output": "Configuration option 'show advanced options' changed from 1 to 1. Run the RECONFIGURE statement to install.\nMsg 15392, Level 16, State 2, Server a0a9b4f6249d, Procedure sp_configure, Line 177\nThe specified option 'xp_cmdshell' is not supported by this edition of SQL Server and cannot be changed using sp_configure.\nname|minimum|maximum|config_value|run_value\n----|-------|-------|------------|---------\nxp_cmdshell|0|1|0|0"
+    },
+    {
+      "step": "xp",
+      "file": "sql/02_xp_cmdshell.sql",
+      "returncode": 0,
+      "output": "Msg 15281, Level 16, State 1, Server a0a9b4f6249d, Procedure xp_cmdshell, Line 1\nSQL Server blocked access to procedure 'sys.xp_cmdshell' of component 'xp_cmdshell' because this component is turned off as part of the security configuration for this server. A system administrator can enable the use of 'xp_cmdshell' by using sp_configure. For more information about enabling 'xp_cmdshell', search for 'xp_cmdshell' in SQL Server Books Online.\nMsg 15281, Level 16, State 1, Server a0a9b4f6249d, Procedure xp_cmdshell, Line 1\nSQL Server blocked access to procedure 'sys.xp_cmdshell' of component 'xp_cmdshell' because this component is turned off as part of the security configuration for this server. A system administrator can enable the use of 'xp_cmdshell' by using sp_configure. For more information about enabling 'xp_cmdshell', search for 'xp_cmdshell' in SQL Server Books Online.\nMsg 15281, Level 16, State 1, Server a0a9b4f6249d, Procedure xp_cmdshell, Line 1\nSQL Server blocked access to procedure 'sys.xp_cmdshell' of component 'xp_cmdshell' because this component is turned off as part of the security configuration for this server. A system administrator can enable the use of 'xp_cmdshell' by using sp_configure. For more information about enabling 'xp_cmdshell', search for 'xp_cmdshell' in SQL Server Books Online.\nMsg 15281, Level 16, State 1, Server a0a9b4f6249d, Procedure xp_cmdshell, Line 1\nSQL Server blocked access to procedure 'sys.xp_cmdshell' of component 'xp_cmdshell' because this component is turned off as part of the security configuration for this server. A system administrator can enable the use of 'xp_cmdshell' by using sp_configure. For more information about enabling 'xp_cmdshell', search for 'xp_cmdshell' in SQL Server Books Online.\nMsg 15281, Level 16, State 1, Server a0a9b4f6249d, Procedure xp_cmdshell, Line 1\nSQL Server blocked access to procedure 'sys.xp_cmdshell' of component 'xp_cmdshell' because this component is turned off as part of the security configuration for this server. A system administrator can enable the use of 'xp_cmdshell' by using sp_configure. For more information about enabling 'xp_cmdshell', search for 'xp_cmdshell' in SQL Server Books Online."
+    },
+    {
+      "step": "ole",
+      "file": "sql/03_ole_test.sql",
+      "returncode": 0,
+      "output": "Configuration option 'show advanced options' changed from 1 to 1. Run the RECONFIGURE statement to install.\nMsg 15392, Level 16, State 2, Server a0a9b4f6249d, Procedure sp_configure, Line 177\nThe specified option 'Ole Automation Procedures' is not supported by this edition of SQL Server and cannot be changed using sp_configure."
+    },
+    {
+      "step": "file",
+      "file": "sql/04_file_read_test.sql",
+      "returncode": 0,
+      "output": "BulkColumn\n----------\nroot:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nbin:x:2:2:bin:/bin:/usr/sbin/nologin\nsys:x:3:3:sys:/dev:/usr/sbin/nologin\nsync:x:4:65534:sync:/bin:/bin/sync\ngames:x:5:60:games:/usr/games:/usr/sbin/nologin\nman:x:6:12:man:/var\n\n(1 rows affected)"
+    }
+  ]
+}

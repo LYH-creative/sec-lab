@@ -1,0 +1,84 @@
+# =============================================================================
+#  Java 中间件文件上传靶场（WebLogic + JBoss）
+# =============================================================================
+#  起： ./middleware-upload/up.sh
+#  停： docker compose -f middleware-upload/compose.yml down
+#
+#  端口全部只绑 127.0.0.1，和根编排、tomcat-injection 互不影响。
+#  两个镜像都是 amd64，在 arm64 Mac 上靠 Rosetta 模拟运行（已实测可启动）。
+#
+#  L1 WebLogic 12.2.1.3 : CVE-2018-2894  WSTC 任意文件上传 → webshell
+#  L2 JBoss AS 6.1.0    : JMX Console 弱口令 → MainDeployer 远程 war 部署
+#
+#  注意：这是故意留漏洞的靶场，漏洞点靠环境变量和配置打开，见各服务注释。
+# =============================================================================
+
+name: sec-lab-middleware-upload
+
+services:
+
+  # ---------------------------------------------------------------------------
+  #  WebLogic 12.2.1.3
+  #  漏洞开关：PRODUCTION_MODE=dev，开发模式默认开启 Web Service Test Client
+  #  （/ws_utc/）。生产模式默认不开，这是 CVE-2018-2894 的成立前提。
+  #  ADMIN_PASSWORD 只用于靶场登录，真实环境请改成强口令。
+  # ---------------------------------------------------------------------------
+  weblogic:
+    image: docker.xuanyuan.me/vulhub/weblogic:12.2.1.3
+    platform: linux/amd64
+    container_name: middleware-weblogic
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19501:7001"     # AdminServer HTTP
+    environment:
+      ADMIN_PASSWORD: "Oracle@123" # 靶场弱口令
+      PRODUCTION_MODE: dev         # 漏洞开关：开发模式开 WSTC
+    volumes:
+      - ./flags/weblogic.flag:/flag_weblogic:ro
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # ---------------------------------------------------------------------------
+  #  JBoss AS 6.1.0
+  #  漏洞开关：JBOSS_PASS=vulhub（弱口令），JMX Console 登录后可以调用
+  #  jboss.system:service=MainDeployer.deploy() 从任意 URL 拉取 war 部署。
+  #  run.sh 默认 --host=0.0.0.0，8080 对容器内可达。
+  # ---------------------------------------------------------------------------
+  jboss:
+    image: docker.xuanyuan.me/vulhub/jboss:as-6.1.0
+    platform: linux/amd64
+    container_name: middleware-jboss
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19502:8080"     # JBoss Web
+    environment:
+      JBOSS_PASS: "vulhub"         # 漏洞开关：JMX Console 弱口令
+    volumes:
+      - ./flags/jboss.flag:/flag_jboss:ro
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # ---------------------------------------------------------------------------
+  #  War 托管站：给 JBoss 的 MainDeployer 提供远程 war 包。
+  #  纯 python 标准库 http.server，不需要额外依赖。
+  # ---------------------------------------------------------------------------
+  attacker:
+    build:
+      context: ./attacker
+    image: sec-lab/middleware-upload-attacker:1.0
+    container_name: middleware-attacker
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:19503:8000"     # http://127.0.0.1:19503/shell.war
+    volumes:
+      - ./www:/srv:ro
+    networks:
+      default:
+        aliases:
+          - attacker               # JBoss 容器内用 http://attacker:8000/shell.war
+
+networks:
+  default:
+    driver: bridge

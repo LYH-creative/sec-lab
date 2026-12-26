@@ -1,0 +1,31 @@
+# Oracle Database Free 23ai（23-full 自带 JVM，Java 提权路径要用）
+# Apple Silicon 可直接跑：23.5 起 gvenzl/oracle-free 提供 arm64 多架构镜像
+# 注意：Oracle XE 没有 ARM 版，别把 image 换成 gvenzl/oracle-xe
+
+services:
+  oracle:
+    image: ghcr.io/gvenzl/oracle-free:23-full
+    container_name: oracle-shell-lab
+    # 复用 Docker 默认 bridge，避免新建 network：本机已有 40+ 个 bridge 网络，
+    # 默认地址池已被占满，会报 "all predefined address pools have been fully subnetted"
+    network_mode: bridge
+    ports:
+      - "1521:1521"
+    environment:
+      ORACLE_PASSWORD: "Oracle123"
+      ORACLE_CHARACTERSET: "AL32UTF8"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      # 初始化 SQL 只在数据库首次创建时执行；改完要 down -v 才生效
+      - ./init:/container-entrypoint-initdb.d:ro
+      # 把靶场目录挂进容器，方便 docker exec ... @/lab/exploit.sql
+      - ./:/lab:ro
+    healthcheck:
+      test: ["CMD-SHELL", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 180s
+
+volumes:
+  oracle-data:

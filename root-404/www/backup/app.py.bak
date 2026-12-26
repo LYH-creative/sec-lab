@@ -1,0 +1,6 @@
+# ghost service build snapshot -- DO NOT DEPLOY
+ADMIN_TOKEN = "ghost-token-2026"
+DEPLOY_HOST = "ghost.internal.lab"
+FLAG_PART_1 = "r00t_"
+# staging directory: ../secret/ (one level above www/)
+# file reader: /files?name=... resolves from /static/

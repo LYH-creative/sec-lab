@@ -1,0 +1,32 @@
+name: sec-lab-prototype-pollution
+
+# JS 原型链污染靶场：单容器 Node.js HTTP 服务
+# 宿主只映射 127.0.0.1:19510，容器内 3000。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    build: ./app
+    image: sec-lab/prototype-pollution:1.0
+    container_name: prototype-pollution-app
+    hostname: app
+    ports:
+      - "127.0.0.1:19510:3000/tcp"
+    volumes:
+      - ./flags:/flags:ro
+    networks:
+      pp-net:
+        ipv4_address: 10.88.6.10
+    logging: *default-logging
+
+networks:
+  pp-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.88.6.0/24

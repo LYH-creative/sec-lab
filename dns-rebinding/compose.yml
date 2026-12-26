@@ -1,0 +1,70 @@
+name: sec-lab-dns-rebinding
+
+# DNS 重绑定靶场：恶意权威 DNS + 受害者 SSRF 守卫 + 内网服务
+#
+# 三机单网：
+#   dns      10.88.5.53  自写权威 DNS（A 记录按查询次数切换）+ HTTP 控制口
+#   victim   10.88.5.10  SSRF 守卫，resolv.conf 指向 dns
+#   internal 10.88.5.20  内网服务，只有 victim 能解析/访问
+# 选 10.88.5.0/24：1~4 已被 tunnel-lab / egress-beacon 占用，5.0 空闲。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+
+  dns:
+    build: ./dns
+    image: sec-lab/dns-rebind-dns:1.0
+    container_name: dns-rebind-dns
+    hostname: dns
+    networks:
+      rebind-net:
+        ipv4_address: 10.88.5.53
+    ports:
+      # 宿主侧 UDP 19553 供 PoC 直接查 DNS；容器间仍走 53
+      - "127.0.0.1:19553:53/udp"
+      - "127.0.0.1:19581:19581/tcp"
+    logging: *default-logging
+
+  victim:
+    build: ./victim
+    image: sec-lab/dns-rebind-victim:1.0
+    container_name: dns-rebind-victim
+    hostname: victim
+    dns:
+      - 10.88.5.53
+    depends_on:
+      - dns
+      - internal
+    ports:
+      - "127.0.0.1:19500:19500/tcp"
+    volumes:
+      - ./flags:/flags:ro
+    networks:
+      rebind-net:
+        ipv4_address: 10.88.5.10
+    logging: *default-logging
+
+  internal:
+    build: ./victim
+    image: sec-lab/dns-rebind-victim:1.0
+    container_name: dns-rebind-internal
+    hostname: internal
+    command: ["python3", "/app/internal.py"]
+    volumes:
+      - ./flags:/flags:ro
+    networks:
+      rebind-net:
+        ipv4_address: 10.88.5.20
+    logging: *default-logging
+
+networks:
+  rebind-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.88.5.0/24

@@ -1,0 +1,31 @@
+# SQL Server 2022 Developer on Linux
+# 官方镜像只有 amd64；Apple Silicon 上走 Docker Desktop 的 amd64 模拟（和 oracle-shell-lab 同思路）
+# 只绑 127.0.0.1，密码是本地实验口令，不要复用到别处
+#
+# 启动：
+#   docker compose up -d
+# 等 healthy（amd64 模拟下约 10~40 秒）：
+#   docker compose ps
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    container_name: mssql-shell-lab
+    # 复用 Docker 默认 bridge，不新建 network（本机已有 40+ bridge，地址池容易耗尽）
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:11433:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Lab@Passw0rd!2026"
+      MSSQL_PID: "Developer"
+    volumes:
+      # 挂进容器，方便 docker exec ... sqlcmd -i /lab/sql/xx.sql
+      - ./:/lab:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s

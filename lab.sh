@@ -3,7 +3,7 @@
 #  SecLab 统一管理脚本
 # =============================================================================
 #  用法：
-#     ./lab.sh up              启动全部 Web 靶场（不含 ARP）
+#     ./lab.sh up              启动全部 Web 靶场（含 PDO / Tomcat / 隧道，不含 ARP）
 #     ./lab.sh up all          连 ARP 一起启动（需要额外构建网络实验镜像）
 #     ./lab.sh down            停止全部容器（保留数据）
 #     ./lab.sh restart         重启
@@ -63,6 +63,9 @@ xxe-web xxe-internal gopher-web gopher-legacy-public gopher-legacy-internal
 gopher-redis gopher-db gopher-fpm jwt-web webshell-hunt rasp-bypass-web
 sbox-web sbox-sock sbox-vault sbox-priv replay-adcs
 redis-rce-redis redis-rce-web
+pdo-lab-web pdo-lab-db tomcat-injection-app tomcat-injection-db
+tomcat-injection-attacker tunnel-attacker tunnel-pivot tunnel-internal
+dns-rebind-dns dns-rebind-victim dns-rebind-internal prototype-pollution-app
 arp-gw arp-victim arp-attacker"
 
 cleanup_conflicts() {
@@ -71,17 +74,22 @@ cleanup_conflicts() {
         docker container inspect "$n" >/dev/null 2>&1 || continue
         proj=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$n" 2>/dev/null || true)
         [ "$proj" = "sec-lab" ] && continue
-        warn "发现同名历史容器 $n（旧项目：${proj:-手动创建}），清理后重建"
+        warn "发现同名历史容器 ${n}（旧项目：${proj:-手动创建}），清理后重建"
         docker rm -f "$n" >/dev/null 2>&1 || true
     done
 
     # 旧项目的网络也要清：ARP 靶场固定用 172.28.0.0/24（脚本里 IP 写死），
     # 遗留网络占着这个网段会报 "Pool overlaps with other one on this address space"。
+    # 三个集成靶场旧项目的网络也占着固定网段（10.200.0.0/16、10.88.1/24、
+    # 10.88.2/24），不清掉会让集成版报 Pool overlaps。
     for n in arp-lab_arpnet arp-lab_default deserialization_default dvwa_default \
-             jwt_default xxe_default webshell-hunt_default gopher_default rasp-bypass_default; do
+             jwt_default xxe_default webshell-hunt_default gopher_default rasp-bypass_default \
+    sec-lab-pdo-prepare_default sec-lab-tomcat-injection_tomcat-inj-net \
+    sec-lab-dns-rebinding_rebind-net sec-lab-prototype-pollution_pp-net \
+    tunnel-lab_front-net tunnel-lab_back-net; do
         docker network inspect "$n" >/dev/null 2>&1 || continue
         docker network rm "$n" >/dev/null 2>&1 \
-            && warn "清理遗留网络 $n（占用固定网段）"
+            && warn "清理遗留网络 ${n}（占用固定网段）"
     done
 }
 
@@ -188,6 +196,14 @@ SQL
         fi
     fi
 
+    # ---- 3b. Tomcat 注入：独立时期由 tomcat-injection/setup.sh 做，
+    #     集成后搬到这里。清掉 attacker 上次的事件，避免 L4 复测时读到旧 class。
+    if curl -fsS --max-time 5 http://127.0.0.1:19202/reset >/dev/null 2>&1; then
+        ok "tomcat attacker 事件已清空"
+    else
+        warn "tomcat attacker 未就绪，跳过事件清空（可稍后重跑 ./lab.sh init）"
+    fi
+
     # ---- 4. Sandbox Escape L6：flag 必须在「容器看不到、宿主看得到」的位置，
     # 否则 /proc/1/root 那关就没意义了。借一个挂了宿主 / 的一次性容器写进去。
     # macOS / Windows 上写的是 Docker Desktop 的 VM 根，不碰 macOS；
@@ -278,6 +294,11 @@ print_banner() {
     printf '  Shiro 721     http://127.0.0.1:8902/        %spadding oracle%s\n' "$C_DIM" "$C_0"
     printf '  Shiro 绕过    http://127.0.0.1:8903~8906/   %s1.4.2 / 1.5.2 / 1.6.0 / 1.7.1%s\n' "$C_DIM" "$C_0"
     printf '  Replay/AD CS  http://127.0.0.1:8910/        %s5 关 · 重放→中继→证书→域管%s\n' "$C_DIM" "$C_0"
+    printf '  PDO 预处理    http://127.0.0.1:19100/       %s三格单变量对照%s\n' "$C_DIM" "$C_0"
+    printf '  Tomcat 注入   http://127.0.0.1:19200/       %sL1~L5 · AJP 19201 · attacker 19202%s\n' "$C_DIM" "$C_0"
+    printf '  隧道靶场      %s无端口 · docker exec -it tunnel-attacker sh%s\n' "$C_DIM" "$C_0"
+    printf '  DNS 重绑定    http://127.0.0.1:19500/       %sDNS 19553udp · 控制 19581%s\n' "$C_DIM" "$C_0"
+    printf '  原型链污染    http://127.0.0.1:19510/       %s零依赖 Node · 5 关%s\n' "$C_DIM" "$C_0"
     if [ "$scope" = "all" ]; then
         printf '  ARP           终端实验，见 %sarp/README.md%s\n' "$C_DIM" "$C_0"
     else
@@ -309,7 +330,7 @@ cmd_status() {
         # 注意 macOS 的 lsof 输出形如 "127.0.0.1:8900 (LISTEN)"，
         # 端口后面还有 "(LISTEN)"，所以不能用 $ 锚定行尾
         lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null \
-            | awk 'NR==1 || /:(8880|8888|8890|8891|8892|8895|8896|8898|8899|8900|8901|8902|8903|8904|8905|8906|8910|7070)( |$)/' \
+            | awk 'NR==1 || /:(8880|8888|8890|8891|8892|8895|8896|8898|8899|8900|8901|8902|8903|8904|8905|8906|8910|1521|3000|8100|8765|8766|8767|19100|19200|19201|19202|19500|19510|19581|7070)( |$)/' \
             | sed 's/^/    /' || true
     fi
 }
@@ -383,7 +404,7 @@ cmd_answer() {
         # 没指定靶场：只打印最上面的 flag 汇总表
         awk '/^## 一、flag 总表/{f=1} f&&/^## /&&!/flag 总表/{exit} f' "$f"
         echo
-        info "看某一关的完整思路：./lab.sh answer <dvwa|deser|xxe|gopher|jwt|rasp|hunt|escape|shiro|replay|arp|kerberos|log4shell|memshell|tomcat>"
+        info "看某一关的完整思路：./lab.sh answer <dvwa|deser|xxe|gopher|jwt|rasp|hunt|escape|shiro|replay|arp|kerberos|log4shell|memshell|tomcat|pdo|dns|pp|egress|json-api|topic>"
         return 0
     fi
 
@@ -404,6 +425,11 @@ cmd_answer() {
         log4shell|log4j|Log4Shell)      pat="Log4Shell" ;;
         memshell|内存马)                pat="Java 内存马" ;;
         tomcat|tomcat-injection|Tomcat注入) pat="Tomcat 注入" ;;
+        dns|rebind|rebinding|重绑定)         pat="DNS 重绑定" ;;
+        pp|proto|prototype|原型链)           pat="原型链污染" ;;
+        egress|beacon|q112|隐蔽信道)        pat="出网白名单" ;;
+        json|json-api|jsonapi|api|json接口) pat="纯 JSON API" ;;
+        topic|ai|donkai|jailbreak|agent|oracle|mssql|fronting|evasion|专题|实验台) pat="专题实验台与 AI" ;;
     esac
 
     # 注意：BSD awk（macOS 自带）不支持 IGNORECASE，用 tolower 代替

@@ -1,0 +1,53 @@
+name: egress-beacon
+
+# Q112 出网白名单靶场：员工机被 iptables 锁死，只放行到 c2 的 UDP 53。
+# 钓鱼马子把上线/心跳/命令结果编码进 DNS TXT 查询发到 c2，c2 在 TXT 响应里下发命令。
+#
+# 两机单网：
+#   employee 10.88.3.10  —— 员工机（NET_ADMIN 才能改自己的 iptables）
+#   c2       10.88.3.53  —— 权威 DNS + C2 控制端
+# 选 10.88.3.0/24：1.0/2.0 已被 tunnel-lab 占用，3.0 空闲（构建前实测）。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+
+  c2:
+    build: ./c2
+    image: sec-lab/egress-c2:1.0
+    container_name: egress-c2
+    hostname: c2
+    networks:
+      egress-net:
+        ipv4_address: 10.88.3.53
+    volumes:
+      - ./flags:/flags:ro
+      - ./c2/logs:/var/log/c2
+    logging: *default-logging
+
+  employee:
+    build: ./employee
+    image: sec-lab/egress-employee:1.0
+    container_name: egress-employee
+    hostname: employee
+    # NET_ADMIN：员工机进程自己配 iptables 出网白名单（L1 之前 entrypoint 配好）。
+    # 注意这不是"提权演示"，是模拟企业终端已被管控的出网策略。
+    cap_add:
+      - NET_ADMIN
+    depends_on:
+      - c2
+    networks:
+      egress-net:
+        ipv4_address: 10.88.3.10
+    logging: *default-logging
+
+networks:
+  egress-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.88.3.0/24

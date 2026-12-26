@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "generated_at": "2026-12-24T18:37:50",
+    "ew": "tools/ew (Mach-O x86_64, 来自 github.com/idlefire/ew，Rosetta 运行)",
+    "ew_version": "VERSION : free1.2",
+    "mapping": {
+      "dummy_rdp": "127.0.0.1:13389 模拟内网目标 3389",
+      "vps": "127.0.0.1（不同端口模拟公网 VPS）"
+    }
+  },
+  "cases": [
+    {
+      "name": "lcx_tran 正向转发",
+      "command": "ew -s lcx_tran -l 13390 -f 127.0.0.1 -g 13389",
+      "banner": "RDP-DUMMY-3389-BANNER",
+      "ok": true
+    },
+    {
+      "name": "lcx_listen + lcx_slave 反向转发",
+      "command": "ew -s lcx_listen -l 13391 -e 18888  ||  ew -s lcx_slave -d 127.0.0.1 -e 18888 -f 127.0.0.1 -g 13389",
+      "banner": "RDP-DUMMY-3389-BANNER",
+      "ok": true
+    },
+    {
+      "name": "ssocksd 正向 SOCKS5",
+      "command": "ew -s ssocksd -l 11080",
+      "banner": "RDP-DUMMY-3389-BANNER",
+      "ok": true
+    }
+  ]
+}

