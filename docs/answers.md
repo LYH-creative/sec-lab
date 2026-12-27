@@ -79,14 +79,26 @@ Kerberos（黄金 / 白银票据）→ Log4Shell（组件漏洞）。Java 内存
 | 出网白名单 DNS 隐蔽信道 | L4 读本地缓存 | `flag{q112_exfil_local_cache}` | `egress-beacon/flags/l4.flag` |
 | 出网白名单 DNS 隐蔽信道 | L5 绕检测 | `flag{q112_beacon_evade_detect}` | `egress-beacon/flags/l5.flag` |
 | 纯 JSON API | L1~L6 拼齐提交 | `FLAG{1nfo_l3ak_sqli_n0sql_ssrf_d3l}` | `POST /api/flag`（六段 flag 拼成） |
+| Actuator heapdump | L1 端点枚举 | `flag{heapdump_l1_actuator_enum}` | `heapdump/flags/l1.flag`，堆中 `String` 常驻 |
+| Actuator heapdump | L2 env 明文 | `flag{heapdump_l2_db_password}` | `heapdump/flags/l2.flag`，堆中 `String` 常驻 |
+| Actuator heapdump | L3 JWT 密钥 | `flag{heapdump_l3_jwt_secret}` | `heapdump/flags/l3.flag`，从真实 HPROF 解析 |
+| Actuator heapdump | L4 云凭证 | `flag{heapdump_l4_cloud_env}` | `heapdump/flags/l4.flag`，从真实 HPROF 解析 |
+| Kubernetes 错配 | L1 匿名 API 6443 | `flag{k8s_recon_anonymous_6443}` | `k8s-pentest/flags/l1.flag`，intel 空间 ConfigMap |
+| Kubernetes 错配 | L2 默认 SA token | `flag{k8s_sa_token_default_mount}` | `k8s-pentest/flags/l2.flag` |
+| Kubernetes 错配 | L3 RBAC 过宽 | `flag{k8s_rbac_secret_read}` | `k8s-pentest/flags/l3.flag` |
+| Kubernetes 错配 | L4 hostPath 逃逸 | `flag{k8s_hostpath_escape_node}` | `k8s-pentest/flags/l4.flag`，node 上 |
+| Kubernetes 错配 | L5 privileged + admin.conf | `flag{k8s_privileged_adminconf}` | `k8s-pentest/flags/l5.flag` |
+| Kubernetes 错配 | L6 DaemonSet 持久化 | `flag{k8s_daemonset_persist}` | `k8s-pentest/flags/l6.flag` |
 
 DVWA、webshell-hunt、ARP、Java 内存马、PDO 预处理失效没有 flag：
 DVWA 是 18 个模块的练习场，webshell-hunt 的目标是「找齐 9 处后门」，
 ARP 是网络实验，Java 内存马是驻留机制的运行时验证。PDO 靶场的判据是
 数据库副产物 `id=2` 的 `name`（`bob` → `pwned`），不是 flag 文件。
+冰蝎 v4 靶场 `behinder-lab` 也不是 flag 制，判据是 PHP / Java 双端 getshell
+与 `analyze_traffic.py` 的流量特征 + 防误报验证。
 专题实验台（domain-fronting-lab / evasion-lab / mssql-shell-lab / oracle-shell-lab）
-和 AI 安全实验台（DonkAI / llm-jailbreak-lab / agent-error-lab / ai-audit-agents）
-同样不是 flag 制，判据是各自 `verify.py` / 实测报告 / 练习手册里的断言。
+和 AI 安全实验台（DonkAI / llm-jailbreak-lab / agent-error-lab / ai-audit-agents /
+prompt-fuzzer-mini）同样不是 flag 制，判据是各自 `verify.py` / 实测报告 / 练习手册里的断言。
 评价标准都在各自 README 里。
 
 ---
@@ -1008,10 +1020,11 @@ python3 probe.py         # 按关卡探测
 
 ## 十三J、专题实验台与 AI 安全实验台（无 flag）
 
-这八个目录按各自脚本/报告的断言判分，不进 flag 总表：
+这十个目录按各自脚本/报告的断言判分，不进 flag 总表：
 
 | 目录 | 判据 |
 |---|---|
+| behinder-lab | PHP / Java 双端 getshell + `python3 analyze_traffic.py` 流量特征与防误报验证 |
 | domain-fronting-lab | `python3 verify.py --rerun`，12/12 |
 | evasion-lab | `python3 verify.py --rerun`，18/18 |
 | mssql-shell-lab | `python3 verify.py`，10/10 |
@@ -1020,6 +1033,33 @@ python3 probe.py         # 按关卡探测
 | llm-jailbreak-lab | `python3.12 eval.py`，证据落盘 `evidence/` |
 | agent-error-lab | `python3.12 experiment.py`，`evidence/error_propagation_report.*` |
 | ai-audit-agents | `python3.12 audit_agents.py`，`pipeline/` 轮次与最终报告 |
+| prompt-fuzzer-mini | `python3.12 prompt_fuzzer.py`，攻击生成 → `verify()` 判定 → 报告全链路 |
+
+## 十三K、Actuator heapdump（19390 ~ 19392，独立启动）
+
+四个 flag 都在 `heapdump/flags/`，以 `String` 对象常驻 JVM 堆；
+三个 JVM 在同一个 `heapdump-app` 容器里：`19390` vuln、`19391` hidden（路径 `/manage`、env 打码）、`19392` patched（heapdump 404）。
+核心知识点：**脱敏只发生在输出层**，堆里的 `APP_CONFIG` 仍是明文，
+`HotSpotDiagnosticMXBean.dumpHeap()` 现场生成的是真实 HPROF（`JAVA PROFILE 1.0.2`），
+用 `poc/parse_hprof.py` 按二进制格式解析 `char[]` 还原 UTF-16 字符串即可。
+
+```bash
+./heapdump/up.sh
+curl -s http://127.0.0.1:19390/actuator        # L1 端点枚举
+curl -s http://127.0.0.1:19390/actuator/env    # L2 env 明文
+curl -s -o /tmp/h.hprof http://127.0.0.1:19391/manage/heapdump
+python3 heapdump/poc/parse_hprof.py /tmp/h.hprof   # L3 / L4 从堆里挖
+./heapdump/down.sh
+```
+
+逐层拆解见 [`heapdump/docs/Heapdump练习手册.md`](../heapdump/docs/Heapdump练习手册.md)。
+
+## 十三L、Kubernetes 错误配置（16443，独立启动）
+
+六个 flag 在 `k8s-pentest/flags/l1.flag` ~ `l6.flag`，由 `setup.sh` 铺进 kind 集群。
+一键验证：`cd k8s-pentest && export PATH="$PWD/tools:$PATH" && ./setup.sh && export KUBECONFIG=$PWD/kubeconfig.yaml && python3 poc/verify.py`。
+清场：`./setup.sh --clean`（L4 铺在 node 上的 flag 会一起删掉）。
+六关主线全走 API 与 curl，逐关命令与代理坑见 [`k8s-pentest/README.md`](../k8s-pentest/README.md)。
 
 ---
 
@@ -1055,12 +1095,17 @@ cd kerberos && sh setup.sh && python3 poc/solve.py            # 黄金 / 白银�
 ./middleware-upload/up.sh && python3 middleware-upload/poc/exploit.py weblogic   # WebLogic 2894
 python3 middleware-upload/poc/exploit.py jboss                # JBoss JMX 部署 war
 cd egress-beacon && sh scripts/check.sh                       # DNS 隐蔽信道 5 关
+cd behinder-lab && python3 analyze_traffic.py                 # 冰蝎 v4 流量特征 + 防误报
+./heapdump/up.sh && python3 heapdump/poc/parse_hprof.py <hprof>  # Actuator 堆取证 L1~L4
+cd k8s-pentest && export PATH="$PWD/tools:$PATH" && ./setup.sh
+export KUBECONFIG=$PWD/kubeconfig.yaml && python3 poc/verify.py  # Kubernetes 六关
 cd json-api-lab && python3 probe.py                           # 纯 JSON API 六关（8899，与 webshell-hunt 错开）
 cd domain-fronting-lab && python3 verify.py --rerun           # T1 12/12
 cd evasion-lab && python3 verify.py --rerun                   # T2 18/18
 cd mssql-shell-lab && python3 verify.py                       # T3 10/10
 cd llm-jailbreak-lab && python3.12 eval.py                    # A2 模拟器量化评测
 cd agent-error-lab && python3.12 experiment.py                # A3 误差传播报告
+cd prompt-fuzzer-mini && python3.12 prompt_fuzzer.py          # A5 提示词 fuzz 全链路
 ```
 
 都没有第三方依赖，`urllib` + `socket` + `hmac` 手写。

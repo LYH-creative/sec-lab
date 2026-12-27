@@ -1,32 +1,34 @@
 # SecLab · 安全靶场合集
 
-三十八个靶场，按**四大板块**组织：
+四十二个靶场，按**四大板块**组织：
 
-- **原理运用**（26 个）—— 逐个拆一个漏洞原理，配修复对照，适合按知识点练。
+- **原理运用**（29 个）—— 逐个拆一个漏洞原理，配修复对照，适合按知识点练。
 - **案例模拟**（4 个）—— 给你一个真实场景、零线索起步，练黑盒测试的完整思路。
 - **专题实验台**（4 个）—— 域前置 + Malleable C2 Profile、静态混淆 / 免杀边界、MSSQL / Oracle 取 shell 平台边界 + ew 端口转发；终端型实验，没有网页关卡。
-- **AI 安全实验台**（4 个）—— OWASP DonkAI、LLM 越狱评测、Agent 误差传播、多 Agent 代码审计打点；模型与 Agent 侧的实验，不依赖网页关卡。
+- **AI 安全实验台**（5 个）—— OWASP DonkAI、LLM 越狱评测、Agent 误差传播、多 Agent 代码审计打点、提示词模糊测试；模型与 Agent 侧的实验，不依赖网页关卡。
 
-26 个原理运用靶场共 50 个容器，全部只绑本机 `127.0.0.1`。
+29 个原理运用靶场共 54 个容器，全部只绑本机 `127.0.0.1`。
 其中 13 个由根编排统一管理（33 个容器，默认启动 30 个，ARP 按需），
-一条 `./lab.sh up` 全起来；另外 13 个（Java 内存马 / Kerberos / Log4Shell /
+一条 `./lab.sh up` 全起来；另外 16 个（Java 内存马 / Kerberos / Log4Shell /
 帆软模板注入 / FreeMarker 模板注入 / RASP 绕过 / Tomcat 注入 / JDBC 反序列化 /
 PDO 预处理失效 / Java 中间件文件上传 / Fastjson 反序列化 / 出网白名单 DNS 隐蔽信道 /
-Swagger 未授权）独立起停，不污染主环境 —— 前 12 个用独立 compose，Swagger 是纯 Python 进程。
+冰蝎 v4 攻防闭环 / Actuator heapdump / Kubernetes 错误配置 /
+Swagger 未授权）独立起停，不污染主环境 —— 前 15 个用独立 compose 或 kind 集群脚本，Swagger 是纯 Python 进程。
 四个案例模拟靶场 `login-no-creds`、`sso-login`、`root-404` 与 `json-api-lab` 也是纯 Python 进程，不用 Docker。
 四个专题实验台不入 `./lab.sh up`：`domain-fronting-lab` / `evasion-lab` 是纯 Python 进程，
 `mssql-shell-lab` 与 `oracle-shell-lab` 各占 1 个容器（SQL Server 2022 / Oracle Free 23ai，amd64 模拟）；
-AI 板块里 `DonkAI` 占 3 个容器（postgres / ml-service / webapp），其余 3 个是纯 Python 进程
-——全集合计 **55 个容器**。
+AI 板块里 `DonkAI` 占 3 个容器（postgres / ml-service / webapp），其余 4 个是纯 Python 进程
+——全集合计 **59 个容器**。
 
 覆盖 Web 常规漏洞、PHP / Java 反序列化、XXE、Gopher SSRF、JWT 绕过、
 Shiro 多版本（550 / 721 / 路径绕过）、Redis 未授权 RCE、webshell 应急排查、
+冰蝎 v4 加密流量攻防闭环、Actuator heapdump 堆取证、Kubernetes 错误配置提权、
 沙箱逃逸、请求重放与 AD CS 证书提权、Kerberos 黄金 / 白银票据、Log4Shell
 组件漏洞、帆软 / FreeMarker 模板注入、RASP 运行时防护绕过、PDO 预处理边界、
 Java 中间件文件上传（WebLogic / JBoss）、Fastjson 三代 autoType 对照、Swagger 文档未授权访问、
 DNS 重绑定与 JS 原型链污染、DNS 隐蔽信道出网，以及 Java 内存马与网络层的 ARP 欺骗；
 专题实验台覆盖域前置 / Malleable C2 Profile 流量伪装、静态混淆四维（strings / 符号 / 熵 / 格式）与 SQL Server / Oracle 平台边界 + ew 端口转发；
-AI 板块覆盖 LLM 应用漏洞、越狱与守卫评测、Agent 误差传播与多 Agent 审计打点。
+AI 板块覆盖 LLM 应用漏洞、越狱与守卫评测、Agent 误差传播、多 Agent 审计打点与提示词模糊测试。
 每个靶场都自带纯标准库的验证脚本或实验报告——先自己做，卡住了再拿来对答案。
 
 ```
@@ -47,7 +49,7 @@ $ ./lab.sh up
   原型链污染     http://127.0.0.1:19510/      零依赖 Node · 5 关
 ```
 ```
-# 以下十三个独立靶场不随 ./lab.sh up 启动，各自单独起：
+# 以下十六个独立靶场不随 ./lab.sh up 启动，各自单独起：
   Java 内存马    http://127.0.0.1:19090/       ./java-memshell/up.sh
   Kerberos       http://127.0.0.1:8907/        cd kerberos && sh setup.sh
   Log4Shell      http://127.0.0.1:19080/       ./log4shell/up.sh
@@ -60,6 +62,9 @@ $ ./lab.sh up
   JBoss JMX      http://127.0.0.1:19502/       同上（一个 compose 两个中间件）
   Fastjson       http://127.0.0.1:19600/       ./fastjson/up.sh
   DNS 隐蔽信道   Terminal · 10.88.3.0/24       cd egress-beacon && sh scripts/check.sh
+  冰蝎 v4        http://127.0.0.1:8921/        cd behinder-lab && 见 README（PHP + Tomcat）
+  Actuator heapdump http://127.0.0.1:19390/   ./heapdump/up.sh
+  Kubernetes     https://127.0.0.1:16443/     cd k8s-pentest && export PATH="$PWD/tools:$PATH" && ./setup.sh
   Swagger 未授权   http://127.0.0.1:19700/       ./swagger/up.sh
 ```
 
@@ -100,6 +105,9 @@ $ ./lab.sh up
 | 24 | **DNS 重绑定** | http://127.0.0.1:19500/ | 5 关：TXT 探测 → 守卫对照 → TOCTOU 打穿 SSRF → Host 同源 → pin IP 修复 | 进阶 |
 | 25 | **JS 原型链污染** | http://127.0.0.1:19510/ | 5 关：`__proto__` 污染 → 继承 isAdmin → constructor 绕黑名单 → 配置劫持 RCE → 白名单修复 | 中 |
 | 26 | **出网白名单 + DNS 隐蔽信道**（egress-beacon） | 终端 · `10.88.3.0/24` | 5 关：iptables 只放行 UDP 53 → DNS TXT 上线 / 取命令 / 回传 → 读本地缓存 → 改马子绕检测 | 进阶 |
+| 27 | **冰蝎 v4 攻防闭环**（behinder-lab） | http://127.0.0.1:8921/ | 原理 → 打法 → 检测三段闭环：PHP / Java 双服务端加密 webshell、AES-128-ECB 通信复刻、流量特征与误报验证 | 进阶 |
+| 28 | **Actuator heapdump**（heapdump） | http://127.0.0.1:19390/ | 5 关：端点枚举 → env 明文 → 真实 HPROF 堆解析挖 JWT 密钥 / 云凭证 → 修复对照 | 进阶 |
+| 29 | **Kubernetes 错误配置**（k8s-pentest） | https://127.0.0.1:16443/ | 6 关一条链：匿名 API → SA token → RBAC 过宽 → hostPath 逃逸 → privileged + admin.conf → DaemonSet 持久化 | 进阶 |
 
 ### 板块二 · 案例模拟
 
@@ -133,14 +141,15 @@ $ ./lab.sh up
 | A2 | **llm-jailbreak-lab** | 终端 | LLM 越狱守卫与模拟器对照，量化评测并落盘实测证据 | `run.py` / `eval.py` / `eval_real.py` |
 | A3 | **agent-error-lab** | 终端 | Agent 误差传播链路实验，产出 JSON + 文本实测报告 | `experiment.py` |
 | A4 | **ai-audit-agents** | 终端 + `127.0.0.1:8765` | 多 Agent 代码审计 → 自动 Payload → 打点验证流水线，含实验报告与轮次状态快照 | `target_app.py` + `audit_agents.py` |
+| A5 | **prompt-fuzzer-mini** | 终端 | 纯标准库复刻 ps-fuzz 骨架：模板 + 变异算子离线生成攻击 prompt，mock / OpenAI-compatible endpoint 双模式 + 关键词判定层 | `prompt_fuzzer.py` + `原理讲解.md` |
 
-合计 108 个关卡 / 后门 / 实验（原理运用）+ 4 个完整案例（案例模拟）；
-另有 4 个专题实验台与 4 个 AI 安全实验台。
+合计 119 个关卡 / 后门 / 实验（原理运用，另含 1 套冰蝎 v4 攻防闭环）+ 4 个完整案例（案例模拟）；
+另有 4 个专题实验台与 5 个 AI 安全实验台。
 专题实验台入口：`domain-fronting-lab/run.py`、`evasion-lab/build.py`、
 `mssql-shell-lab/mssql.py all` + `ew_lab.py`、`oracle-shell-lab/probe.py` + `listener.py`；
 AI 实验台入口见上表与各自目录的手册。
-原理运用里 1~26 中，1~11 与 16 由 `./lab.sh up` 统一启动，
-12~15 / 17~26 在下方「独立靶场」一节里各自起停；
+原理运用里 1~29 中，1~11 与 16 由 `./lab.sh up` 统一启动，
+12~15 / 17~29 在下方「独立靶场」一节里各自起停；
 案例模拟的 `login-no-creds` 用 `python3 login-no-creds/server.py`（默认 8765）单独起，
 `sso-login` 用 `python3 sso-login/server.py`（8766）单独起，
 `root-404` 用 `python3 root-404/server.py`（8767）单独起，
@@ -413,6 +422,64 @@ docker compose -f compose.yml down
 
 `DOCKER_BUILDKIT=0` 是因为沙箱不让 rename buildx 活动文件，不是 Dockerfile 的问题。
 逐条命令的"为什么"、错误推理链、Q112 面试话术在 [`egress-beacon/README.md`](egress-beacon/README.md)。
+
+##### 冰蝎 v4 攻防闭环 · behinder-lab
+
+PHP（8921）+ Tomcat（8922）双服务端，从 getshell 到流量检测到 WAF 规则端到端跑通。
+结论来自逆向 `Behinder.jar` / `data.db` 与本地实测：冰蝎把「命令 + 执行逻辑」
+整体 AES-128-ECB 加密后 base64 传输，请求和响应都加密，shell 本体不含明文关键字，
+传统关键字匹配 WAF 失效。配套 `gen_shell.py` / `behinder_client.py` /
+`behinder_client_jsp.py` / `analyze_traffic.py`。
+
+```bash
+cd behinder-lab
+docker compose -p behinder-php -f php/compose.yml up -d
+docker compose -p behinder-tomcat -f java/compose.yml up -d
+python3 behinder_client.py "id"           # PHP 加密通信
+python3 behinder_client_jsp.py "id"       # Java class 字节码方式
+python3 analyze_traffic.py                # 流量特征 + 防误报验证
+docker compose -p behinder-php -f php/compose.yml down
+docker compose -p behinder-tomcat -f java/compose.yml down
+```
+
+原理、打法、检测三部分与 GUI 使用见 [`behinder-lab/README.md`](behinder-lab/README.md)。
+
+##### Actuator heapdump 堆取证 · 19390 ~ 19392
+
+不拉 Spring Boot 依赖，用 JDK 8 `HotSpotDiagnosticMXBean.dumpHeap()` 现场生成**真实 HPROF**
+（文件头 `JAVA PROFILE 1.0.2`），练的是可迁移的堆取证方法：按 HPROF 二进制格式解析
+`char[]` 记录、还原 UTF-16 字符串，挖出数据库密码 / JWT 密钥 / 云凭证。
+三个 JVM 跑在同一个容器里：`19390` vuln（L1/L2）、`19391` hidden（L3/L4，路径改 `/manage` 且 env 打码）、
+`19392` patched（L5，heapdump 404）。
+
+```bash
+./heapdump/up.sh
+curl -s -o /tmp/h.hprof http://127.0.0.1:19391/manage/heapdump
+python3 heapdump/poc/parse_hprof.py /tmp/h.hprof
+./heapdump/down.sh
+```
+
+知识点是「脱敏只发生在输出层」：`env` 打码了，但堆里的 `APP_CONFIG` 仍是明文。
+详见 [`heapdump/README.md`](heapdump/README.md) / [`docs/Heapdump练习手册.md`](heapdump/docs/Heapdump练习手册.md)。
+
+##### Kubernetes 错误配置 · 16443
+
+用自带 arm64 `kind` 二进制起一个本地集群（`control-plane` 开启 `anonymous-auth: true`，
+API 映射到 `127.0.0.1:16443`，kubelet 10250），六关一条完整攻击链：
+匿名 API 信息泄露 → Pod 默认 SA token → RBAC 过宽读 Secret → hostPath 逃到 node →
+privileged + `admin.conf` 拿 cluster-admin → DaemonSet 全节点持久化。
+主线全走 API 和 curl，不依赖 exp 工具。
+
+```bash
+cd k8s-pentest
+export PATH="$PWD/tools:$PATH"
+./setup.sh                           # 起集群 + 铺 flag + 打错误配置
+export KUBECONFIG=$PWD/kubeconfig.yaml
+python3 poc/verify.py                # 六关一键验证
+./setup.sh --clean                   # 清场
+```
+
+详见 [`k8s-pentest/README.md`](k8s-pentest/README.md)。
 
 ##### Java 内存马 · 19090
 
@@ -777,6 +844,22 @@ python3.12 audit_agents.py                  # 跑审计流水线
 
 逐轮实测与踩坑复盘见 [`ai-audit-agents/代码审计多Agent打点-实验报告.md`](ai-audit-agents/代码审计多Agent打点-实验报告.md)。
 
+##### 提示词模糊测试 · prompt-fuzzer-mini
+
+逆向 `prompt-security/ps-fuzz` 的攻击生成逻辑后用纯标准库重写核心骨架：
+用「模板 + 变异算子」离线生成攻击 prompt，零 API key 也能跑通攻击 → 判定 → 报告；
+`verify()` 只做字母提取 + 关键词匹配，正好演示了「AI 红队评估判定层」的误报 / 漏报弱点。
+
+```bash
+cd prompt-fuzzer-mini
+python3.12 prompt_fuzzer.py                    # mock 全流程
+python3.12 prompt_fuzzer.py --list             # 列出全部攻击
+python3.12 prompt_fuzzer.py --defense 0 -n 3   # 指定防御档位
+```
+
+`--target endpoint` 可打 OpenAI-compatible `/chat/completions`（需 `--endpoint --key`）。
+逐层原理见 [`prompt-fuzzer-mini/原理讲解.md`](prompt-fuzzer-mini/原理讲解.md)。
+
 ---
 
 ## 端口占用
@@ -834,6 +917,9 @@ python3.12 audit_agents.py                  # 跑审计流水线
 | 8767 | root-404 | 案例模拟 · 根目录 404 黑盒站点（纯 Python，不占容器） |
 | 1521 | oracle | Oracle Free 23ai，专题实验台 T4（独立） |
 | 3000 / 8100 / 5432 | DonkAI | webapp / ml-service / postgres，AI 实验台 A1（独立，override 已锁回环） |
+| 8921 / 8922 | behinder-php / behinder-tomcat | 冰蝎 v4 双服务端（独立 compose，两个网段） |
+| 19390 / 19391 / 19392 | heapdump-app | 同一容器三 JVM：vuln / hidden / patched（独立） |
+| 16443 / 10250 | k8s-pentest | kind 集群 API / kubelet（独立，`tools/kind` 自带 arm64 二进制） |
 
 端口被占用时，改 `docker-compose.yml` 里对应服务的 `ports` 左侧数字即可。
 8765 是案例模拟靶场，改的是 `python3 login-no-creds/server.py <端口>` 的参数；
@@ -881,7 +967,10 @@ sec-lab/
 ├── swagger/               # 23. Swagger 未授权（纯 Python）
 ├── dns-rebinding/         # 24. DNS 重绑定（根编排，3 容器，固定网段 10.88.5.0/24）
 ├── prototype-pollution/   # 25. JS 原型链污染（根编排，零 npm 依赖）
-└── egress-beacon/         # 26. 出网白名单 + DNS 隐蔽信道（2 容器，固定网段 10.88.3.0/24）
+├── egress-beacon/         # 26. 出网白名单 + DNS 隐蔽信道（2 容器，固定网段 10.88.3.0/24）
+├── behinder-lab/          # 27. 冰蝎 v4 攻防闭环（PHP 8921 + Tomcat 8922，独立）
+├── heapdump/              # 28. Actuator heapdump 堆取证（1 容器三 JVM，独立）
+└── k8s-pentest/           # 29. Kubernetes 错误配置六关（kind 集群，独立）
 │
 │  ── 板块二 · 案例模拟 ──────────────────────────────
 ├── login-no-creds/        # C1. 零凭据登录页黑盒测试（纯 Python，无 Docker）
@@ -910,12 +999,13 @@ sec-lab/
 ├── DonkAI/                # A1. OWASP DonkAI LLM 漏洞靶场（3 容器，独立 compose）
 ├── llm-jailbreak-lab/     # A2. LLM 越狱守卫与量化评测（纯 Python）
 ├── agent-error-lab/       # A3. Agent 误差传播实验（纯 Python）
-└── ai-audit-agents/       # A4. 多 Agent 代码审计打点（纯 Python + 本地靶子）
+├── ai-audit-agents/       # A4. 多 Agent 代码审计打点（纯 Python + 本地靶子）
+└── prompt-fuzzer-mini/    # A5. 提示词模糊测试器（纯 Python，mock / endpoint 双模式）
 ```
 
 原理运用里前 13 个在根 `docker-compose.yml` 里统一编排；每个目录仍保留自己的
-`compose.yml`（或 `app/` 子目录），可单独启动（见下一节）。后 13 个**只有子目录
-compose**或纯 Python 进程，不走根编排。四个案例模拟靶场完全独立于 Docker，
+`compose.yml`（或 `app/` 子目录），可单独启动（见下一节）。后 16 个**只有子目录
+compose / kind 集群脚本**或纯 Python 进程，不走根编排。四个案例模拟靶场完全独立于 Docker，
 `python3 server.py` 直接起。
 
 注意：新并入的 `dns-rebinding/` 与 `prototype-pollution/` 同时保留独立 compose，
@@ -961,6 +1051,11 @@ python3 middleware-upload/poc/exploit.py jboss             # JBoss JMX 部署 wa
 ./fastjson/up.sh && python3 fastjson/poc/verify.py          # 4 关：1.2.24 / 1.2.47 / 1.2.83
 cd egress-beacon && DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=0 docker compose -f compose.yml up -d --build
 sh scripts/check.sh                                         # DNS 隐蔽信道 5 关自检
+cd behinder-lab && docker compose -p behinder-php -f php/compose.yml up -d
+docker compose -p behinder-tomcat -f java/compose.yml up -d # 冰蝎 PHP 8921 + Tomcat 8922
+./heapdump/up.sh && python3 heapdump/poc/parse_hprof.py <hprof>   # 堆取证 L1~L5
+cd k8s-pentest && export PATH="$PWD/tools:$PATH" && ./setup.sh
+export KUBECONFIG=$PWD/kubeconfig.yaml && python3 poc/verify.py   # kind 集群六关
 ```
 
 案例模拟靶场不用 Docker，直接起进程：
@@ -996,6 +1091,7 @@ cd llm-jailbreak-lab && python3.12 run.py && python3.12 eval.py
 cd agent-error-lab && python3.12 experiment.py
 cd ai-audit-agents && TARGET_PORT=9000 python3.12 target_app.py   # 终端 1
 python3.12 audit_agents.py                                       # 终端 2
+cd prompt-fuzzer-mini && python3.12 prompt_fuzzer.py             # mock 全流程
 ```
 
 单独停：案例模拟靶场在服务终端按 `Ctrl+C` 即可。
@@ -1008,6 +1104,9 @@ python3.12 audit_agents.py                                       # 终端 2
 `docker compose -f middleware-upload/compose.yml down`、
 `docker compose -f fastjson/compose.yml down`、
 `cd egress-beacon && docker compose -f compose.yml down`、
+`cd behinder-lab && docker compose -p behinder-php -f php/compose.yml down`
+（Tomcat 同理换 `-p behinder-tomcat -f java/compose.yml`）、
+`./heapdump/down.sh`、`cd k8s-pentest && ./setup.sh --clean`、
 `cd oracle-shell-lab && docker compose down`、
 `cd DonkAI && docker compose stop`。
 

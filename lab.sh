@@ -330,7 +330,7 @@ cmd_status() {
         # 注意 macOS 的 lsof 输出形如 "127.0.0.1:8900 (LISTEN)"，
         # 端口后面还有 "(LISTEN)"，所以不能用 $ 锚定行尾
         lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null \
-            | awk 'NR==1 || /:(8880|8888|8890|8891|8892|8895|8896|8898|8899|8900|8901|8902|8903|8904|8905|8906|8910|1521|3000|8100|8765|8766|8767|19100|19200|19201|19202|19500|19510|19581|7070)( |$)/' \
+            | awk 'NR==1 || /:(8880|8888|8890|8891|8892|8895|8896|8898|8899|8900|8901|8902|8903|8904|8905|8906|8910|8921|8922|1521|3000|8100|8765|8766|8767|10250|16443|19100|19200|19201|19202|19390|19391|19392|19500|19510|19581|7070)( |$)/' \
             | sed 's/^/    /' || true
     fi
 }
@@ -404,7 +404,7 @@ cmd_answer() {
         # 没指定靶场：只打印最上面的 flag 汇总表
         awk '/^## 一、flag 总表/{f=1} f&&/^## /&&!/flag 总表/{exit} f' "$f"
         echo
-        info "看某一关的完整思路：./lab.sh answer <dvwa|deser|xxe|gopher|jwt|rasp|hunt|escape|shiro|replay|arp|kerberos|log4shell|memshell|tomcat|pdo|dns|pp|egress|json-api|topic>"
+        info "看某一关的完整思路：./lab.sh answer <dvwa|deser|xxe|gopher|jwt|rasp|hunt|escape|shiro|replay|arp|kerberos|log4shell|memshell|tomcat|pdo|dns|pp|egress|json-api|heapdump|k8s|behinder|topic>"
         return 0
     fi
 
@@ -429,7 +429,9 @@ cmd_answer() {
         pp|proto|prototype|原型链)           pat="原型链污染" ;;
         egress|beacon|q112|隐蔽信道)        pat="出网白名单" ;;
         json|json-api|jsonapi|api|json接口) pat="纯 JSON API" ;;
-        topic|ai|donkai|jailbreak|agent|oracle|mssql|fronting|evasion|专题|实验台) pat="专题实验台与 AI" ;;
+        heapdump|hprof|堆转储|堆取证)          pat="Actuator heapdump" ;;
+        k8s|kube|kind|kubernetes|集群)        pat="Kubernetes 错误配置" ;;
+        topic|ai|donkai|jailbreak|agent|behinder|bingxie|冰蝎|fuzzer|prompt|提示词|oracle|mssql|fronting|evasion|专题|实验台) pat="专题实验台与 AI" ;;
     esac
 
     # 注意：BSD awk（macOS 自带）不支持 IGNORECASE，用 tolower 代替

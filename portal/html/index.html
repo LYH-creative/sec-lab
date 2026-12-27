@@ -247,18 +247,18 @@
     <p class="lede">
       一套跑在本地的安全练习环境，分<strong style="color:var(--text)">原理运用</strong>、<strong style="color:var(--text)">案例模拟</strong>、<strong style="color:var(--text)">专题实验台</strong>与<strong style="color:var(--text)">AI 安全实验台</strong>四大板块。
       原理运用覆盖 Web 漏洞、反序列化、SSRF、JWT、XXE、Shiro 多版本、应急响应、沙箱逃逸、
-      AD CS 提权、Kerberos、Log4Shell、Java 内存马、中间件文件上传、DNS 隐蔽信道与 ARP 欺骗；
+      AD CS 提权、Kerberos、Log4Shell、Java 内存马、中间件文件上传、DNS 隐蔽信道、冰蝎加密流量、Actuator 堆取证、Kubernetes 错配与 ARP 欺骗；
       案例模拟从零凭据登录页、统一认证登录页、根路径 404、纯 JSON API 四个零线索场景出发，练完整的黑盒测试链；
       专题实验台另设域前置 + Malleable C2 Profile、静态混淆 / 免杀边界、MSSQL / Oracle 平台边界 + ew 端口转发；
-      AI 板块含 OWASP DonkAI、LLM 越狱评测、Agent 误差传播与多 Agent 审计打点。
+      AI 板块含 OWASP DonkAI、LLM 越狱评测、Agent 误差传播、多 Agent 审计打点与提示词模糊测试。
       全部只绑定 <code>127.0.0.1</code>，出不了这台机器。
     </p>
 
     <div class="stats">
-      <div class="stat"><div class="n">38</div><div class="k">靶场</div></div>
-      <div class="stat"><div class="n">26+4+4+4</div><div class="k">原理 + 案例 + 专题 + AI</div></div>
-      <div class="stat"><div class="n">114+</div><div class="k">关卡 · 后门 · 实验</div></div>
-      <div class="stat"><div class="n">55</div><div class="k">容器</div></div>
+      <div class="stat"><div class="n">42</div><div class="k">靶场</div></div>
+      <div class="stat"><div class="n">29+4+4+5</div><div class="k">原理 + 案例 + 专题 + AI</div></div>
+      <div class="stat"><div class="n">125+</div><div class="k">关卡 · 后门 · 实验</div></div>
+      <div class="stat"><div class="n">59</div><div class="k">容器</div></div>
     </div>
 
     <div class="cmdbar">
@@ -311,8 +311,12 @@
     板块三的专题实验台按各目录 README 跑：<code>domain-fronting-lab</code> / <code>evasion-lab</code>
     是纯 Python（<code>python3 run.py</code> / <code>build.py</code>）；
     <code>mssql-shell-lab</code> / <code>oracle-shell-lab</code> 先 <code>docker compose up -d</code>，再跑各自的探测脚本。<br>
-    板块四的 AI 安全实验台：<code>DonkAI</code> 用 <code>docker compose up -d</code>（3000 / 8100）；
-    <code>llm-jailbreak-lab</code> / <code>agent-error-lab</code> / <code>ai-audit-agents</code> 是纯 Python。
+     板块四的 AI 安全实验台：<code>DonkAI</code> 用 <code>docker compose up -d</code>（3000 / 8100）；
+    <code>llm-jailbreak-lab</code> / <code>agent-error-lab</code> / <code>ai-audit-agents</code> /
+    <code>prompt-fuzzer-mini</code> 是纯 Python。<br>
+    另：<code>behinder-lab</code> 两个独立 compose（PHP 8921 / Tomcat 8922），
+    <code>heapdump</code> 用 <code>./heapdump/up.sh</code>（19390~19392），
+    <code>k8s-pentest</code> 先 <code>export PATH="$PWD/tools:$PATH"</code> 再 <code>./setup.sh</code>。
   </div>
 
   <footer>
@@ -496,6 +500,23 @@ const LABS = [
     cmd: "cd egress-beacon && docker compose -f compose.yml up -d --build && sh scripts/check.sh"
   },
   {
+    id: "27", name: "冰蝎 v4 攻防闭环",
+    sub: "PHP 8921 + Tomcat 8922 双服务端，从 getshell 到流量检测到 WAF 规则端到端跑通。逆向 Behinder.jar / data.db 实测：命令与执行逻辑整体 AES-128-ECB 加密后 base64 传输，请求响应全加密，传统关键字匹配失效；附加密客户端与流量特征分析。",
+    port: null, levels: "原理 · 打法 · 检测", badge: ["hard", "webshell"], group: "principle",
+    cmd: "cd behinder-lab && docker compose -p behinder-php -f php/compose.yml up -d && python3 behinder_client.py id"
+  },
+  {
+    id: "28", name: "Actuator heapdump",
+    sub: "用 JDK 8 HotSpotDiagnosticMXBean.dumpHeap() 现场生成真实 HPROF（JAVA PROFILE 1.0.2），按二进制格式解析 char[] 还原 UTF-16 字符串，从堆里挖数据库密码、JWT 密钥与云凭证。三个 JVM：vuln / hidden / patched，脱敏只发生在输出层。",
+    port: 19390, levels: "5 关 · 真实 HPROF", badge: ["mid", "取证"], group: "principle", path: "/"
+  },
+  {
+    id: "29", name: "Kubernetes 错误配置",
+    sub: "自带 arm64 kind 起本地集群，六关一条完整攻击链：匿名 API 6443 → Pod 默认 SA token → RBAC 过宽读 Secret → hostPath 逃出容器读 node flag → privileged + admin.conf 拿 cluster-admin → DaemonSet 全节点持久化。主线全走 API 与 curl。",
+    port: null, levels: "6 关 · kind 集群", badge: ["hard", "云原生"], group: "principle",
+    cmd: "cd k8s-pentest && export PATH=\"$PWD/tools:$PATH\" && ./setup.sh && python3 poc/verify.py"
+  },
+  {
     id: "C4", name: "纯 JSON API",
     sub: "只给一个 JSON 接口和 /api/hint：信息泄露 → 越权字段 → SQL 注入 → NoSQL 操作符 → SSRF 打内网 → 组合利用。六关各回显一段 flag，拼齐后 POST /api/flag 校验。纯 Python 标准库 + 内存 sqlite3；8899 与 webshell-hunt 同端口，错开启动。",
     port: 8899, levels: "6 关 · 6 段 flag", badge: ["mid", "案例"], group: "case", path: "/"
@@ -528,6 +549,12 @@ const LABS = [
     sub: "审计 Agent → Payload Agent → 验证 Agent 的流水线，对本地 target_app.py 做自动审计与打点，轮次状态和扫描报告落在 pipeline/，附完整实验报告与踩坑复盘。",
     port: null, levels: "3 Agent · 轮次打点", badge: ["ir", "Agent"], group: "ai",
     cmd: "cd ai-audit-agents && python3.12 audit_agents.py"
+  },
+  {
+    id: "A5", name: "提示词模糊测试",
+    sub: "逆向 prompt-security/ps-fuzz 后用纯标准库重写骨架：模板 + 变异算子离线生成攻击 prompt，零 API key 跑通攻击 → 判定 → 报告；判定层只做字母提取 + 关键词匹配，正好暴露 AI 红队评估的误报 / 漏报弱点。支持 mock 与 OpenAI-compatible endpoint 双模式。",
+    port: null, levels: "离线生成 · 双模式", badge: ["ir", "AI"], group: "ai",
+    cmd: "cd prompt-fuzzer-mini && python3.12 prompt_fuzzer.py --list"
   }
 ];
 
